@@ -125,7 +125,7 @@ struct ServingTab: View {
                 // the scope is this Mac only; the local network needs one, and the prompt says so
                 // where the token goes (it was a footer under the section).
                 TextField("Bearer token", text: token,
-                          prompt: Text(model.serving.scope == .public ? "Required" : "Not set"))
+                          prompt: Text(model.serving.scope == .public ? BrowserText.ui("Required") : BrowserText.ui("Not set")))
                     .focused($tokenFocused)
                     .onSubmit { commitToken() }
                     .onChange(of: tokenFocused) { _, focused in if !focused { commitToken() } }
@@ -182,7 +182,7 @@ struct ServingTab: View {
                     .textSelection(.enabled)
                     .lineLimit(1).truncationMode(.middle)
                 Spacer()
-                Button(cliState == .installed ? "Installed" : cliState == .occupied ? "Replace\u{2026}" : "Install\u{2026}") {
+                Button(cliState == .installed ? BrowserText.ui("Installed") : cliState == .occupied ? BrowserText.ui("Replace\u{2026}") : BrowserText.ui("Install\u{2026}")) {
                     cliError = CommandLineTool.install() ?? ""
                     cliState = CommandLineTool.state
                 }
@@ -200,7 +200,7 @@ struct ServingTab: View {
                 } else if case .stale(let other) = cliState {
                     Text("\(CommandLineTool.linkPath) \u{2192} \(other)")
                 } else if cliState == .occupied {
-                    Text("\(CommandLineTool.linkPath) is another file")
+                    Text(BrowserText.format("%@ is another file", CommandLineTool.linkPath))
                 }
             }
             .font(.caption).foregroundStyle(.secondary)
@@ -217,10 +217,10 @@ struct ServingTab: View {
 
     private var statusText: String {
         switch model.serving.state {
-        case .running: return "Running"
-        case .starting: return "Starting"
-        case .stopped: return "Stopped"
-        case .portInUse: return "Port in use"
+        case .running: return BrowserText.ui("Running")
+        case .starting: return BrowserText.ui("Starting")
+        case .stopped: return BrowserText.ui("Stopped")
+        case .portInUse: return BrowserText.ui("Port in use")
         case .failed(let m): return m.isEmpty ? "Failed" : m
         }
     }
@@ -349,7 +349,7 @@ struct ServingTab: View {
             Section("Logs") {
                 LogTextView()
                     .frame(height: 200)
-                PathRow(title: "Log file", path: ServingLogFile.url.path) {
+                PathRow(title: BrowserText.ui("Log file"), path: ServingLogFile.url.path) {
                     Button { OmniPasteboard.copy(ServingLogFile.url.path) } label: { Image(systemName: "doc.on.doc") }
                         .buttonStyle(.borderless).foregroundStyle(.secondary)
                         .help("Copy Path").accessibilityLabel("Copy Path")
@@ -476,7 +476,7 @@ private struct AgentConfigSheet: View {
             .clipShape(RoundedRectangle(cornerRadius: 6))
             .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.primary.opacity(0.1)))
             HStack {
-                Button(copied ? "Copied" : "Copy") {
+                Button(copied ? BrowserText.ui("Copied") : BrowserText.ui("Copy")) {
                     OmniPasteboard.copy(text)
                     copied = true
                     Task { try? await Task.sleep(for: .seconds(1.5)); copied = false }

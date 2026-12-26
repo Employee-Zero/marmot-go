@@ -110,12 +110,12 @@ private struct KeepOnScreen: NSViewRepresentable {
 enum TimeLeft {
     static func text(_ seconds: Double) -> String {
         guard seconds.isFinite, seconds >= 0 else { return "" }
-        if seconds < 60 { return "less than a minute" }
+        if seconds < 60 { return BrowserText.ui("less than a minute") }
         let m = seconds / 60
         let step = m < 10 ? 1.0 : m < 60 ? 5.0 : 10.0
         let rounded = Int((m / step).rounded() * step)
         let d = Duration.seconds(rounded * 60)
-        return "about " + d.formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
+        return BrowserText.format("about %@", d.formatted(.units(allowed: [.hours, .minutes], width: .abbreviated).locale(BrowserText.locale)))
     }
 }
 
@@ -170,10 +170,10 @@ private struct IndexStatusRow: View {
     /// for the locale on its own, and a plain String does not - so joining without it would have
     /// silently turned 2,453,451 into 2453451.
     private var progressCounts: String {
-        var parts = ["\(model.progress.embedded.formatted()) added"]
-        if model.progress.unchanged > 0 { parts.append("\(model.progress.unchanged.formatted()) synced") }
-        if model.progress.skipped > 0 { parts.append("\(model.progress.skipped.formatted()) skipped") }
-        if model.progress.failed > 0 { parts.append("\(model.progress.failed.formatted()) failed") }
+        var parts = [BrowserText.format("%@ added", model.progress.embedded.formatted())]
+        if model.progress.unchanged > 0 { parts.append(BrowserText.format("%@ synced", model.progress.unchanged.formatted())) }
+        if model.progress.skipped > 0 { parts.append(BrowserText.format("%@ skipped", model.progress.skipped.formatted())) }
+        if model.progress.failed > 0 { parts.append(BrowserText.format("%@ failed", model.progress.failed.formatted())) }
         parts.append(contentsOf: rateParts)
         return parts.joined(separator: " \u{00B7} ")
     }
@@ -182,9 +182,9 @@ private struct IndexStatusRow: View {
     private func working(_ title: String, value: Double?, left: Double?, pause: Bool = false) -> some View {
         HStack(spacing: 8) {
             ProgressView().controlSize(.small)
-            Text(title).fixedSize()
+            Text(BrowserText.ui(title)).fixedSize()
             Group { if let value { ProgressView(value: value) } else { ProgressView() } }.progressViewStyle(.linear)
-            if let left { Text(TimeLeft.text(left) + " left").foregroundStyle(.secondary).fixedSize() }
+            if let left { Text(BrowserText.format("%@ left", TimeLeft.text(left))).foregroundStyle(.secondary).fixedSize() }
             if pause { Button("Pause") { model.userPauseIndexing() }.controlSize(.small) }
         }
     }
@@ -246,7 +246,7 @@ private struct IndexStatusRow: View {
                 VStack(alignment: .leading, spacing: 6) {
                     working("Updating\u{2026}", value: activeCounts.total > 0 ? overall : nil, left: model.indexTimeLeft)
                     if activeCounts.total > 0 {
-                        detail("\(activeCounts.done.formatted()) of \(activeCounts.total.formatted()) files",
+                        detail(BrowserText.format("%@ of %@ files", activeCounts.done.formatted(), activeCounts.total.formatted()),
                                trailing: rateParts.joined(separator: " \u{00B7} "))
                     }
                 }
@@ -289,9 +289,9 @@ private struct IndexStatusRow: View {
                 HStack(spacing: 8) {
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
                     // No count here: the Indexed files row sits directly below.
-                    Text(model.indexedFiles == 0 ? "Nothing indexed yet" : "Up to date")
+                    Text(model.indexedFiles == 0 ? BrowserText.ui("Nothing indexed yet") : BrowserText.ui("Up to date"))
                     Spacer()
-                    Button(model.indexedFiles == 0 ? "Index" : "Update") { model.resumeIndexing() }
+                    Button(model.indexedFiles == 0 ? BrowserText.ui("Index") : BrowserText.ui("Update")) { model.resumeIndexing() }
                         .controlSize(.small).disabled(!model.canIndex)
                 }
             }
@@ -432,15 +432,15 @@ private struct ActivityTab: View {
         // Files tab set pendingDisable but the dialog never showed, so applyKind was never called
         // and the toggle silently did nothing.
         .confirmationDialog(
-            model.pendingDisable.map { "Stop indexing \($0.kind.title.lowercased())?" } ?? "",
+            model.pendingDisable.map { BrowserText.format("Stop indexing %@?", BrowserText.ui($0.kind.title).lowercased()) } ?? "",
             isPresented: Binding(get: { model.pendingDisable != nil }, set: { if !$0 { model.pendingDisable = nil } }),
             presenting: model.pendingDisable
         ) { pd in
-            Button("Remove \(pd.count) from Index", role: .destructive) { model.applyKind(pd.kind, on: false, purge: true) }
+            Button(BrowserText.format("Remove %@ from Index", pd.count.formatted()), role: .destructive) { model.applyKind(pd.kind, on: false, purge: true) }
             Button("Keep in Index") { model.applyKind(pd.kind, on: false, purge: false) }
             Button("Cancel", role: .cancel) { model.pendingDisable = nil }
         } message: { pd in
-            Text("\(pd.count) \(pd.kind.rawValue) \(pd.count == 1 ? "file is" : "files are") already indexed.")
+            Text(BrowserText.format("%@ %@ already indexed.", pd.count.formatted(), BrowserText.ui(pd.kind.title)))
         }
     }
 
@@ -449,7 +449,7 @@ private struct ActivityTab: View {
         panel.canChooseFiles = true; panel.canChooseDirectories = false; panel.allowsMultipleSelection = true
         panel.allowedContentTypes = [.application]
         panel.directoryURL = URL(fileURLWithPath: "/Applications")
-        panel.prompt = "Add"
+        panel.prompt = BrowserText.ui("Add")
         if panel.runModal() == .OK { panel.urls.forEach(model.excludeFromScreenshots) }
     }
 
@@ -486,7 +486,7 @@ private struct FolderStatus: View {
         let rp = model.progress.perRoot[url.path]
         if let rp, rp.total > 0, rp.done < rp.total,
            model.isIndexing || model.activeRoots.contains(url.path) {
-            Text("\(rp.done.formatted()) of \(rp.total.formatted())"
+            Text(BrowserText.format("%@ of %@", rp.done.formatted(), rp.total.formatted())
                  + (rp.secondsLeft.map { " \u{00B7} " + TimeLeft.text($0) } ?? ""))
                 .foregroundStyle(.secondary)
         } else if model.isPaused, model.activeRoots.contains(url.path) || model.isFolderQueued(url) {
@@ -499,9 +499,9 @@ private struct FolderStatus: View {
             // to show yet, and the stored count for a folder nothing has crawled is
             // a truthful "0 files" that reads as "this folder is empty".
             ProgressView().controlSize(.small)
-                .help(model.isFolderQueued(url) ? "Waiting to be indexed" : "Counting files\u{2026}")
+                .help(model.isFolderQueued(url) ? BrowserText.ui("Waiting to be indexed") : BrowserText.ui("Counting files\u{2026}"))
         } else if let c = model.folderFileCounts[url.path] {
-            Text("\(c.formatted()) file\(c == 1 ? "" : "s")").foregroundStyle(.secondary)
+            Text(BrowserText.format(c == 1 ? "%@ file" : "%@ files", c.formatted())).foregroundStyle(.secondary)
         }
     }
 }
@@ -515,7 +515,7 @@ private struct PhotoSourceStatus: View {
         let rp = model.progress.perRoot[source.key]
         if let rp, rp.total > 0, rp.done < rp.total,
            model.isIndexing || model.activeRoots.contains(source.key) {
-            Text("\(rp.done.formatted()) of \(rp.total.formatted())")
+            Text(BrowserText.format("%@ of %@", rp.done.formatted(), rp.total.formatted()))
                 .foregroundStyle(.secondary)
         } else if model.isPaused, model.activeRoots.contains(source.key) || model.isPhotoSourceQueued(source) {
             Text("Paused").foregroundStyle(.secondary)
@@ -523,9 +523,9 @@ private struct PhotoSourceStatus: View {
                     && !((rp?.total ?? 0) > 0 && (rp?.done ?? 0) >= (rp?.total ?? 0)) {
             // Not a source that has finished while the rest of its batch goes on.
             ProgressView().controlSize(.small)
-                .help(model.isPhotoSourceQueued(source) ? "Waiting to be indexed" : "Counting items\u{2026}")
+                .help(model.isPhotoSourceQueued(source) ? BrowserText.ui("Waiting to be indexed") : BrowserText.ui("Counting items\u{2026}"))
         } else if let c = model.folderFileCounts[source.key] {
-            Text("\(c.formatted()) item\(c == 1 ? "" : "s")").foregroundStyle(.secondary)
+            Text(BrowserText.format(c == 1 ? "%@ item" : "%@ items", c.formatted())).foregroundStyle(.secondary)
         }
     }
 }
@@ -691,9 +691,9 @@ private struct ContentTypesTab: View {
             }
             HStack(spacing: 12) {
                 if let p = preview {
-                    Text("\(p.kept.formatted()) kept")
+                    Text(BrowserText.format("%@ kept", p.kept.formatted()))
                         .foregroundStyle(.secondary)
-                    Text("\(p.removed.formatted()) removed")
+                    Text(BrowserText.format("%@ removed", p.removed.formatted()))
                         .foregroundStyle(p.removed > 0 ? .orange : .secondary)
                     if !p.samples.isEmpty {
                         Button("Show Samples") { showSamples = true }
@@ -749,7 +749,7 @@ private struct ContentTypesTab: View {
     private func importIgnoreFile() {
         let panel = NSOpenPanel()
         panel.canChooseFiles = true; panel.canChooseDirectories = false; panel.allowsMultipleSelection = false
-        panel.prompt = "Import"
+        panel.prompt = BrowserText.ui("Import")
         if panel.runModal() == .OK, let url = panel.url, let text = try? String(contentsOf: url, encoding: .utf8) {
             draft = text
         }
@@ -954,7 +954,7 @@ private struct PerformanceTab: View {
                         }
                     })
                     .labelsHidden()
-                    .help("None to \(Self.gb(headroomCeiling))")
+                    .help(BrowserText.format("None to %@", Self.gb(headroomCeiling)))
                     // Locked while the paper run holds the cap. Settings is its own window, so this
                     // pane stays live behind the run's sheet: moving the slider would persist the
                     // new value and apply it, and the run's restore would then put the OLD cap back
@@ -964,7 +964,7 @@ private struct PerformanceTab: View {
                     let shown = min(memoryDraft ?? model.memoryHeadroomGB, model.maxHeadroomGB)
                     let isDefault = memoryDraft == nil && model.memoryHeadroomChoiceGB == nil
                     // A width of its own: the slider under the pointer must not move with the digits.
-                    Text((shown == 0 ? "None" : Self.gb(shown)) + (isDefault ? " \u{00B7} default" : ""))
+                    Text((shown == 0 ? BrowserText.ui("None") : Self.gb(shown)) + (isDefault ? BrowserText.ui(" \u{00B7} default") : ""))
                         .foregroundStyle(.secondary).lineLimit(1)
                         .frame(width: 104, alignment: .trailing)
                 }
@@ -1053,7 +1053,7 @@ private struct MemoryBreakdown: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Marmot is using")
+                Text("Marmot Go is using")
                 Spacer()
                 Text(fmt(sample.total)).foregroundStyle(.secondary)
             }
@@ -1294,7 +1294,7 @@ private struct HistoryTab: View {
                 HStack(spacing: 10) {
                     Text("Saved searches")
                     Spacer()
-                    Text("\(model.recentHistoryCount) recent \u{00B7} \(model.bookmarkCount) bookmarked")
+                    Text(BrowserText.format("%@ recent · %@ bookmarked", model.recentHistoryCount.formatted(), model.bookmarkCount.formatted()))
                         .foregroundStyle(.secondary)
                     Button("Clear\u{2026}", role: .destructive) { confirmClear = true }
                         .controlSize(.small)
@@ -1319,14 +1319,14 @@ private struct IndexTab: View {
                 Section {
                     HStack(spacing: 8) {
                         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                        Text(model.indexBuiltVariant.map { "Index made with \($0.title)" } ?? "Index made with an older version")
+                        Text(model.indexBuiltVariant.map { BrowserText.format("Index made with %@", $0.title) } ?? BrowserText.ui("Index made with an older version"))
                             .lineLimit(1)
                         Spacer(minLength: 8)
                         if let v = model.indexBuiltVariant {
                             // isPaperRunning: a variant switch tears the engine down and
                             // rebuilds it, and the paper run is holding that exact engine
                             // on a detached thread for up to 25 minutes.
-                            Button("Switch to \(v.title)") { model.chooseModel(EmbeddingModel(v, .current)) }
+                            Button(BrowserText.format("Switch to %@", v.title)) { model.chooseModel(EmbeddingModel(v, .current)) }
                                 .disabled(model.embeddingDownload.running || model.isPaperRunning)
                         }
                         Button("Reindex") { model.resumeIndexing() }
@@ -1363,7 +1363,7 @@ private struct IndexTab: View {
                             // The backfill phase cannot know what the fold will free, and reports
                             // 0 rather than a number it would have to take back: no size then.
                             Text("\(Int(Double(m.done) / Double(m.total) * 100))%"
-                                 + (m.bytesToReclaim > 0 ? " \u{00B7} frees \(ByteSize.file(m.bytesToReclaim))" : ""))
+                                 + (m.bytesToReclaim > 0 ? BrowserText.format(" · frees %@", ByteSize.file(m.bytesToReclaim)) : ""))
                                 .foregroundStyle(.secondary).fixedSize()
                     }
                     // Polled while it is on screen: nothing else reports progress once indexing
@@ -1399,7 +1399,7 @@ private struct IndexTab: View {
                                    ? "\(model.indexSchemaVersion)"
                                    : "\(model.indexSchemaVersion) \u{2192} \(VectorStore.currentSchemaVersion)")
                 }
-                PathRow(title: "Location", path: model.dbPath) {
+                PathRow(title: BrowserText.ui("Location"), path: model.dbPath) {
                     Button("Change\u{2026}") { pickDatabase() }
                         // isPaperRunning: the run captured the CURRENT index paths as the ones
                         // its filesystem must refuse to open, and a swap mid-run would move the
@@ -1414,7 +1414,7 @@ private struct IndexTab: View {
                 DecisionModelRow()
 
                 if !model.modelPath.isEmpty {
-                    PathRow(title: "Location", path: model.modelPath) {
+                    PathRow(title: BrowserText.ui("Location"), path: model.modelPath) {
                         Button("Change\u{2026}") { pickModel() }
                             // As the picker above: a new folder reloads the engine the run or
                             // the pass is holding.
@@ -1431,7 +1431,7 @@ private struct IndexTab: View {
     private func pickModel() {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true; panel.canChooseFiles = false
-        panel.prompt = "Choose"
+        panel.prompt = BrowserText.ui("Choose")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         // Checked HERE, before the setting is written: an incomplete folder used to be saved, then
         // passed over at load for whichever model the locator found, so Change appeared to do
@@ -1440,8 +1440,8 @@ private struct IndexTab: View {
             .filter { !FileManager.default.fileExists(atPath: url.appendingPathComponent($0).path) }
         guard missing.isEmpty else {
             let a = NSAlert()
-            a.messageText = "That folder doesn\u{2019}t contain a model"
-            a.informativeText = "Missing \(missing.joined(separator: ", "))"
+            a.messageText = BrowserText.ui("That folder doesn\u{2019}t contain a model")
+            a.informativeText = BrowserText.format("Missing %@", missing.joined(separator: ", "))
             a.runModal()
             return
         }
@@ -1453,7 +1453,7 @@ private struct IndexTab: View {
     private func pickDatabase() {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true; panel.canChooseFiles = false
-        panel.prompt = "Choose"
+        panel.prompt = BrowserText.ui("Choose")
         guard panel.runModal() == .OK, let url = panel.url else { return }
 
         let src = URL(fileURLWithPath: model.dbPath).deletingLastPathComponent()
@@ -1461,28 +1461,28 @@ private struct IndexTab: View {
         // Refuse BEFORE anything is copied and before the setting is touched.
         if let refusal = IndexRelocation.refusal(from: src, to: url, payload: payload) {
             let a = NSAlert()
-            a.messageText = "Can\u{2019}t use that folder"
+            a.messageText = BrowserText.ui("Can\u{2019}t use that folder")
             a.informativeText = refusal
             a.runModal()
             return
         }
         let confirm = NSAlert()
-        confirm.messageText = "Move the index to \(url.lastPathComponent)?"
-        confirm.informativeText = "\(ByteSize.file(payload)) will be copied. The original is kept."
-        confirm.addButton(withTitle: "Move Index"); confirm.addButton(withTitle: "Cancel")
+        confirm.messageText = BrowserText.format("Move the index to %@?", url.lastPathComponent)
+        confirm.informativeText = BrowserText.format("%@ will be copied. The original is kept.", ByteSize.file(payload))
+        confirm.addButton(withTitle: BrowserText.ui("Move Index")); confirm.addButton(withTitle: BrowserText.ui("Cancel"))
         guard confirm.runModal() == .alertFirstButtonReturn else { return }
 
         Task { @MainActor in
             if let failure = await model.moveDatabaseDir(to: url) {
                 let a = NSAlert()
-                a.messageText = "The index was not moved"
+                a.messageText = BrowserText.ui("The index was not moved")
                 a.informativeText = failure
                 a.runModal()
             } else {
                 let a = NSAlert()
-                a.messageText = "Index moved"
-                a.informativeText = "Original: \(src.path)"
-                a.addButton(withTitle: "OK"); a.addButton(withTitle: "Show Original")
+                a.messageText = BrowserText.ui("Index moved")
+                a.informativeText = BrowserText.format("Original: %@", src.path)
+                a.addButton(withTitle: BrowserText.ui("OK")); a.addButton(withTitle: BrowserText.ui("Show Original"))
                 if a.runModal() == .alertSecondButtonReturn {
                     NSWorkspace.shared.activateFileViewerSelecting([src])
                 }
@@ -1504,7 +1504,7 @@ private struct OCRModelRow: View {
         // No Remove button once it is here. Deleting four gigabytes is something a person does where
         // they can see what they are deleting; the folder is watched, so this row is right whether it
         // goes from here or from the Finder.
-        OptionalModelRow(title: "OCR model", name: "jina-ocr-v1", installed: !model.ocrInstalled.isEmpty,
+        OptionalModelRow(title: BrowserText.ui("OCR model"), name: "jina-ocr-v1", installed: !model.ocrInstalled.isEmpty,
                          download: model.ocrDownload) { model.downloadOCRModel() }
             .task { model.refreshOCRInstalled() }
     }
@@ -1518,10 +1518,10 @@ private struct DecisionModelRow: View {
     var body: some View {
         Group {
             if DecisionModelCatalog.runsHere || model.decisionInstalled {
-                OptionalModelRow(title: "Decision model", name: DecisionModelCatalog.modelID, installed: model.decisionInstalled,
+                OptionalModelRow(title: BrowserText.ui("Decision model"), name: DecisionModelCatalog.modelID, installed: model.decisionInstalled,
                                  download: model.decisionDownload) { model.downloadDecisionModel() }
             } else {
-                LabeledContent("Decision model", value: "Needs \(DecisionModelCatalog.minimumMemoryGB) GB of memory")
+                LabeledContent("Decision model", value: BrowserText.format("Needs %@ GB of memory", DecisionModelCatalog.minimumMemoryGB.formatted()))
             }
         }
         .task { model.refreshDecisionInstalled() }
@@ -1543,12 +1543,12 @@ private struct OptionalModelRow: View {
             LabeledContent(title, value: name)
         } else {
             HStack(spacing: 8) {
-                Text(title)
+                Text(BrowserText.ui(title))
                 Spacer()
                 if !download.failure.isEmpty {
                     Text(download.failure).font(.caption).foregroundStyle(.red).lineLimit(1).help(download.failure)
                 }
-                Button(download.begun > 0 ? "Resume" : "Download", action: action).controlSize(.small)
+                Button(download.begun > 0 ? BrowserText.ui("Resume") : BrowserText.ui("Download"), action: action).controlSize(.small)
             }
         }
     }
@@ -1562,14 +1562,14 @@ private struct EmbeddingModelRow: View {
 
     var body: some View {
         if model.embeddingDownload.running {
-            ModelDownloadProgress(title: "Embedding model", download: model.embeddingDownload)
+            ModelDownloadProgress(title: BrowserText.ui("Embedding model"), download: model.embeddingDownload)
         } else {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
                     Text("Embedding model").fixedSize()
                     Spacer(minLength: 8)
                     if let to = model.modelUpgrade {
-                        Button("Upgrade to \(to.generation.rawValue)\u{2026}") { model.chooseModel(to) }.controlSize(.small)
+                        Button(BrowserText.format("Upgrade to %@…", to.generation.rawValue)) { model.chooseModel(to) }.controlSize(.small)
                     }
                     // At its own width: squeezed by the button, it broke the name in two.
                     Picker("Embedding model", selection: Binding(get: { model.loadedModel }, set: { model.chooseModel($0) })) {
@@ -1630,12 +1630,12 @@ private struct OCRCacheSection: View {
             Toggle("Reuse saved transcripts", isOn: $enabled)
                 .onChange(of: enabled) { _, new in OCRCache.isEnabled = new }
 
-            PathRow(title: "Location", path: folder.path, reveal: {
+            PathRow(title: BrowserText.ui("Location"), path: folder.path, reveal: {
                 try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 NSWorkspace.shared.activateFileViewerSelecting([folder])
             }) {
                 // Not while a run is writing transcripts into the folder being moved.
-                Button(moving ? "Moving\u{2026}" : "Change\u{2026}") { choose() }
+                Button(moving ? BrowserText.ui("Moving\u{2026}") : BrowserText.ui("Change\u{2026}")) { choose() }
                     .disabled(moving || model.ocrRunActive)
             }
         } header: {
@@ -1649,7 +1649,7 @@ private struct OCRCacheSection: View {
         panel.canChooseDirectories = true
         panel.canCreateDirectories = true
         panel.directoryURL = folder
-        panel.prompt = "Choose"
+        panel.prompt = BrowserText.ui("Choose")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         // MOVE the transcripts, don't just repoint. Leaving them behind strands files nothing will
         // read or clear, and makes the next open re-transcribe pages that were already done.
@@ -1658,7 +1658,7 @@ private struct OCRCacheSection: View {
         let payload = OCRCache.storedBytes()
         if let refusal = IndexRelocation.refusal(from: folder, to: url, payload: payload) {
             let a = NSAlert()
-            a.messageText = "Can\u{2019}t use that folder"
+            a.messageText = BrowserText.ui("Can\u{2019}t use that folder")
             a.informativeText = refusal
             a.runModal()
             return
@@ -1678,7 +1678,7 @@ private struct OCRCacheSection: View {
             moving = false
             if let error = result {
                 let a = NSAlert()
-                a.messageText = "The transcripts were not moved"
+                a.messageText = BrowserText.ui("The transcripts were not moved")
                 a.informativeText = error.localizedDescription
                 a.runModal()
             } else {
@@ -1719,7 +1719,7 @@ private struct FolderPolicyRow: View {
             Text(((dir as NSString).deletingLastPathComponent as NSString).abbreviatingWithTildeInPath)
                 .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
             Spacer(minLength: 8)
-            Text("\(rules) rule\(rules == 1 ? "" : "s")").foregroundStyle(.secondary).fixedSize()
+            Text(BrowserText.format(rules == 1 ? "%@ rule" : "%@ rules", rules.formatted())).foregroundStyle(.secondary).fixedSize()
             RevealButton(action: reveal)
         }
         .help(dir)
@@ -1753,7 +1753,7 @@ struct PathRow<Actions: View>: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(title).fixedSize()
+            Text(BrowserText.ui(title)).fixedSize()
             Spacer(minLength: 8)
             Text((path as NSString).abbreviatingWithTildeInPath)
                 .foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle).help(path)

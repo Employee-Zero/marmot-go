@@ -270,10 +270,10 @@ final class OCRSession {
         selectDocument(id: id)
         let alert = NSAlert()
         alert.messageText = "Do you want to save the changes you made to \u{201C}\(doc.name)\u{201D}?"
-        alert.informativeText = "Your changes will be lost if you don\u{2019}t save them."
+        alert.informativeText = BrowserText.ui("Your changes will be lost if you don\u{2019}t save them.")
         alert.addButton(withTitle: "Save\u{2026}")
-        alert.addButton(withTitle: "Cancel")
-        let dontSave = alert.addButton(withTitle: "Don\u{2019}t Save")
+        alert.addButton(withTitle: BrowserText.ui("Cancel"))
+        let dontSave = alert.addButton(withTitle: BrowserText.ui("Don\u{2019}t Save"))
         dontSave.keyEquivalent = "d"
         dontSave.keyEquivalentModifierMask = .command
         let answered: @MainActor (NSApplication.ModalResponse) -> Void = { [weak self] response in

@@ -132,7 +132,7 @@ struct PaperResultSheet: View {
 
     @ViewBuilder private func footer(_ report: PaperReport) -> some View {
         HStack {
-            Button(copied ? "Copied" : "Copy") {
+            Button(copied ? BrowserText.ui("Copied") : BrowserText.ui("Copy")) {
                 OmniPasteboard.copy(model.lastPaperReportText)
                 copied = true
                 Task { try? await Task.sleep(for: .seconds(1.5)); copied = false }

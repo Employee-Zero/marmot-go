@@ -1,12 +1,14 @@
-<p align="center"><img src="docs/assets/readme/marmot.png" width="128" alt="Marmot"></p>
+<p align="center"><img src="docs/assets/readme/marmot.png" width="128" alt="Marmot Go"></p>
 
-# Marmot — AI-Powered Alternative to Mac Finder & Spotlight
+# Marmot Go — AI-Powered Alternative to Mac Finder & Spotlight
 
-Marmot (土拨鼠) is an independent customization of [Omni by Han Xiao](https://github.com/hanxiao/omni-macos), based on v0.24.3. The original [Apache 2.0 license](LICENSE) and [citation](CITATION.cff) are retained.
+Marmot Go (土拨鼠) is an independent customization of [Omni by Han Xiao](https://github.com/hanxiao/omni-macos), based on v0.24.3. The original [Apache 2.0 license](LICENSE) and [citation](CITATION.cff) are retained.
+
+GitHub repository name: `marmot-go`.
 
 ## Installation
 
-This build is for local review on Apple silicon running macOS 26. Open `Marmot-0.24.3.dmg` and drag `Marmot.app` to Applications. Quit Omni before replacing it. This local upgrade uses the existing Omni profile and index.
+This build is for local review on Apple silicon running macOS 26. Open `Marmot-Go-0.24.3.dmg` and drag `Marmot Go.app` to Applications. When upgrading, quit and replace the previous app in Applications. This local upgrade uses the existing Omni profile and index.
 
 ## Upstream documentation
 

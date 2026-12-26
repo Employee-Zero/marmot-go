@@ -38,7 +38,7 @@ struct ComputeChoiceView: View {
     var body: some View {
         VStack(spacing: 18) {
             StatusGlyph(symbol: CenteredStatus.mole)
-            Text("Where Marmot runs")
+            Text("Where Marmot Go runs")
                 .font(.title).fontWeight(.semibold)
             HStack(alignment: .top, spacing: 12) {
                 card(.gpu, ["Fastest", "Shares the GPU with other apps", "Higher power"])

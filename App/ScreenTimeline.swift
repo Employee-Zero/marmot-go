@@ -852,8 +852,8 @@ struct ScreenTimeline: View {
         Group {
             if let state {
                 if state.loaded, state.shots.isEmpty {
-                    CenteredStatus(symbol: CenteredStatus.moleEmpty, title: "No screenshots yet",
-                                   subtitle: peer == nil && model.screenshotsEnabled ? BrowserText.label("使用 Mac 时，土拨鼠会自动截屏。","Marmot takes one when you use the Mac.") : "")
+                    CenteredStatus(symbol: CenteredStatus.moleEmpty, title: BrowserText.ui("No screenshots yet"),
+                                   subtitle: peer == nil && model.screenshotsEnabled ? BrowserText.label("使用 Mac 时，土拨鼠会自动截屏。","Marmot Go takes one when you use the Mac.") : "")
                 } else if let failure = state.failure {
                     CenteredStatus(symbol: CenteredStatus.moleSad, title: failure, subtitle: "", showSpinner: false,
                                    action: ("Try Again", { state.reload() }))
@@ -1414,9 +1414,9 @@ enum ModalPrompt {
 enum ScreenshotsClear {
     static func confirm(_ model: AppModel) {
         let alert = NSAlert()
-        alert.messageText = "Clear all screenshots?"
-        alert.addButton(withTitle: "Clear Screenshots")
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = BrowserText.ui("Clear all screenshots?")
+        alert.addButton(withTitle: BrowserText.ui("Clear Screenshots"))
+        alert.addButton(withTitle: BrowserText.ui("Cancel"))
         alert.buttons.first?.hasDestructiveAction = true
         ModalPrompt.sheet(alert) { if $0 == .alertFirstButtonReturn { model.clearScreenshots() } }
     }
@@ -1433,19 +1433,19 @@ enum ScreenshotsDelete {
             let from = Date(timeIntervalSince1970: d.from), to = Date(timeIntervalSince1970: d.to)
             switch d.scope {
             case .shot:
-                alert.messageText = "Delete this screenshot?"
+                alert.messageText = BrowserText.ui("Delete this screenshot?")
                 alert.informativeText = from.formatted(date: .omitted, time: .standard)
             case .session:
-                alert.messageText = "Delete this session?"
+                alert.messageText = BrowserText.ui("Delete this session?")
                 alert.informativeText = d.shots == 1 ? "1 screenshot, \(from.formatted(clock))"
                     : "\(d.shots.formatted()) screenshots, \(from.formatted(clock)) to \(to.formatted(clock))"
             case .day:
                 let day = ShotCaption.day(from, today: model.calendarDay)
-                alert.messageText = "Delete this day?"
+                alert.messageText = BrowserText.ui("Delete this day?")
                 alert.informativeText = "\(day), \(d.shots.formatted()) screenshot\(d.shots == 1 ? "" : "s")"
             }
             alert.addButton(withTitle: "Delete")
-            alert.addButton(withTitle: "Cancel")
+            alert.addButton(withTitle: BrowserText.ui("Cancel"))
             alert.buttons.first?.hasDestructiveAction = true
             // A session's or a day's span is worked out off the main thread and comes back in a job
             // of the main queue: the prompt is not run inside it (ModalPrompt).

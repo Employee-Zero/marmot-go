@@ -32,7 +32,7 @@ struct OCRView: View {
         Group {
             switch session.phase {
             case .empty:
-                SearchWaysPrompt(title: "Drop a PDF or images",
+                SearchWaysPrompt(title: BrowserText.ui("Drop a PDF or images"),
                                  symbol: CenteredStatus.moleOCR,
                                  ways: SearchWaysPrompt.transcribeWays,
                                  // Something to click. The rows describe ways in, but an empty
@@ -127,7 +127,7 @@ struct OCRView: View {
 
     @ViewBuilder private var content: some View {
         if visibleDocumentUnreadable {
-            CenteredHint(symbol: "exclamationmark.triangle", title: "Couldn\u{2019}t read this file", detail: "")
+            CenteredHint(symbol: "exclamationmark.triangle", title: BrowserText.ui("Couldn\u{2019}t read this file"), detail: "")
         } else if !session.hasSections {
             // Say which of the two waits this is. "Queued" was shown for both, and for the first
             // run of a session it was simply wrong: nothing is queued behind anything, the app is
@@ -273,20 +273,20 @@ private struct OCRToolbar: ViewModifier {
                 Button { session.chooseAndOpen() } label: {
                     Label("Open Document\u{2026}", systemImage: "folder")
                 }
-                .help("Open another document  \u{2318}O")
+                .help(BrowserText.ui("Open another document") + "  ⌘O")
             }
             ToolbarItem(id: "ocr.export", placement: .primaryAction) {
                 Button { session.exportMarkdown() } label: {
                     Label("Save Markdown\u{2026}", systemImage: "square.and.arrow.down")
                 }
-                .help("Save as Markdown  \u{2318}S")
+                .help(BrowserText.ui("Save as Markdown") + "  ⌘S")
                 .disabled(!session.hasCompletedPages)
             }
             ToolbarItem(id: "ocr.copy", placement: .primaryAction) {
                 Button { session.copyMarkdownToPasteboard() } label: {
                     Label("Copy Markdown", systemImage: "doc.on.doc")
                 }
-                .help("Copy as Markdown  \u{21e7}\u{2318}C")
+                .help(BrowserText.ui("Copy as Markdown") + "  ⇧⌘C")
                 .disabled(!session.hasCompletedPages)
             }
             ToolbarItem(id: "ocr.share", placement: .primaryAction) {
@@ -484,13 +484,13 @@ private struct PageThumb: View, Equatable {
         switch page.state {
         // A restored page has no counters - nothing decoded it this time - so it says what it
         // is rather than "0 tokens".
-        case .done where page.truncatedByStop: return "stopped part way"
-        case .done: return page.restored ? "cached" : "\(page.tokens) tokens"
-        case .running: return "transcribing"
-        case .failed: return "couldn\u{2019}t be transcribed"
-        case .pending: return "not transcribed yet"
-        case .stopped: return "not transcribed"
-        case .closed: return "closed"
+        case .done where page.truncatedByStop: return BrowserText.ui("stopped part way")
+        case .done: return page.restored ? BrowserText.ui("cached") : BrowserText.format("%@ tokens", page.tokens.formatted())
+        case .running: return BrowserText.ui("transcribing")
+        case .failed: return BrowserText.ui("couldn\u{2019}t be transcribed")
+        case .pending: return BrowserText.ui("not transcribed yet")
+        case .stopped: return BrowserText.ui("not transcribed")
+        case .closed: return BrowserText.ui("closed")
         }
     }
 }
@@ -564,7 +564,7 @@ private struct DocumentTabs: View {
                 // An invisible button still takes the click. Reserved space is the point; a hole
                 // in the tab is not.
                 .allowsHitTesting(showsClose)
-                .accessibilityLabel("Close \(doc.name)")
+                .accessibilityLabel(BrowserText.format("Close %@", doc.name))
                 .accessibilityHidden(!showsClose)
 
                 Spacer(minLength: 0)
@@ -1356,7 +1356,7 @@ private struct PageImage: View {
         // work as a side effect of being read. Cancelled and restarted when the page changes,
         // which is what `task(id:)` is for.
         .task(id: id) { if let id { await session.loadPageImage(id) } }
-        .accessibilityLabel(id.map { "Page \($0 + 1)" } ?? "No page")
+        .accessibilityLabel(id.map { BrowserText.format("Page %@", ($0 + 1).formatted()) } ?? "No page")
     }
 }
 
@@ -1672,7 +1672,7 @@ private struct Failure: View {
             Image(systemName: isNothingToDo ? "doc.text" : "exclamationmark.triangle")
                 .font(.system(size: 44, weight: .light))
                 .foregroundStyle(isNothingToDo ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.orange))
-            Text(isNothingToDo ? "Nothing to transcribe" : "Couldn\u{2019}t transcribe that document")
+            Text(isNothingToDo ? BrowserText.ui("Nothing to transcribe") : BrowserText.ui("Couldn\u{2019}t transcribe that document"))
                 .font(.title)
             ScrollView {
                 Text(message)
@@ -1683,7 +1683,7 @@ private struct Failure: View {
                     .frame(maxWidth: 520, alignment: .leading)
             }
             .frame(maxHeight: 160)
-            Button(isNothingToDo ? "Choose Another" : "Start Over", action: onDismiss)
+            Button(isNothingToDo ? BrowserText.ui("Choose Another") : BrowserText.ui("Start Over"), action: onDismiss)
                 .keyboardShortcut(.defaultAction)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -1717,7 +1717,7 @@ struct OCRDownloadAction: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        ModelDownloadButton(title: "OCR Model", detail: "", bytes: OCRModelCatalog.downloadBytes,
+        ModelDownloadButton(title: BrowserText.ui("OCR Model"), detail: "", bytes: OCRModelCatalog.downloadBytes,
                             download: model.ocrDownload, prominent: true) { model.downloadOCRModel() }
             // Alone, the button is as wide as its words; its progress as wide as the first run's.
             .frame(width: model.ocrDownload.running ? ModelDownloadButton.width : nil)

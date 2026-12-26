@@ -108,7 +108,7 @@ struct SearchFilesIntent: AppIntent {
 
 /// Open Omni's window on a search.
 struct OpenSearchIntent: AppIntent {
-    static let title: LocalizedStringResource = "Search in Marmot"
+    static let title: LocalizedStringResource = "Search in Marmot Go"
     static let description = IntentDescription("Opens Omni with a search.", categoryName: "Search")
     static let openAppWhenRun = true
 
@@ -129,7 +129,7 @@ struct OpenSearchIntent: AppIntent {
 /// Open Omni on the files most like this one. As a Shortcut set to "Use as Quick Action", it is a
 /// Finder context-menu item.
 struct FindSimilarIntent: AppIntent {
-    static let title: LocalizedStringResource = "Find Similar in Marmot"
+    static let title: LocalizedStringResource = "Find Similar in Marmot Go"
     static let description = IntentDescription("Opens Omni with the files most like the one given.", categoryName: "Search")
     static let openAppWhenRun = true
 

@@ -1,9 +1,9 @@
-# dmgbuild settings for the Marmot installer DMG. Lays out the classic drag-to-install window
+# dmgbuild settings for the Marmot Go installer DMG. Lays out the classic drag-to-install window
 # (app icon + arrow -> Applications) by writing the .DS_Store directly - no Finder/AppleScript, so
 # it works headless on the self-hosted CI runner without GUI automation permissions.
 #
-#   dmgbuild -s Scripts/dmg/settings.py -D app=<Marmot.app> -D bg=<background.png> [-D extra=<file>] \
-#            "Marmot <version>" dist/Marmot-<version>.dmg
+#   dmgbuild -s Scripts/dmg/settings.py -D app="Marmot Go.app" -D bg=<background.png> [-D extra=<file>] \
+#            "Marmot Go <version>" dist/Marmot-Go-<version>.dmg
 import os.path
 
 app = defines["app"]

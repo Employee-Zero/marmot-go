@@ -51,7 +51,7 @@ struct FolderMapView: View {
                         .opacity(arrived ? 1 : 0)
                         .task(id: DetailKey(map: model.projectionGeneration, camera: c, size: size, fit: fitScale(map, size))) { await lookCloser(map, size) }
                 } else if !model.folderProjectionFitting {
-                    CenteredStatus(symbol: "map", title: "No files to map", subtitle: "").allowsHitTesting(false)
+                    CenteredStatus(symbol: "map", title: BrowserText.ui("No files to map"), subtitle: "").allowsHitTesting(false)
                 }
                 GlassGroup {
                     ZStack {

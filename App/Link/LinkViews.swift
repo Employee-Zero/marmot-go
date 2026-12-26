@@ -116,7 +116,7 @@ struct LinkSheet: View {
                 Button("Back") { link.cancelPairing() }.keyboardShortcut(.defaultAction)
             }
         } else if let code = out.code {
-            Text("Enter this code on \(out.name)").font(.headline)
+            Text(BrowserText.format("Enter this code on %@", out.name)).font(.headline)
             CodeBoxes(digits: code)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 6)
@@ -128,7 +128,7 @@ struct LinkSheet: View {
             Text("Link a Mac").font(.headline)
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
-                Text("Connecting to \(out.name)\u{2026}").foregroundStyle(.secondary)
+                Text(BrowserText.format("Connecting to %@…", out.name)).foregroundStyle(.secondary)
             }
             buttons { Button("Cancel") { link.cancelPairing() }.keyboardShortcut(.cancelAction) }
         }
@@ -143,7 +143,7 @@ struct LinkSheet: View {
                 .scaleEffect(hugIn ? 1 : 0.8).opacity(hugIn ? 1 : 0)
                 .padding(.bottom, 8)
                 .accessibilityHidden(true)
-            Text("Linked with \(name)").font(.title3.weight(.semibold))
+            Text(BrowserText.format("Linked with %@", name)).font(.title3.weight(.semibold))
             Text(detail).foregroundStyle(.secondary).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
@@ -165,7 +165,7 @@ struct LinkSheet: View {
 
     // The other Mac asked; type what it shows.
     @ViewBuilder private func incoming(_ req: IncomingPairing) -> some View {
-        Text("Enter the code shown on \(req.name)").font(.headline)
+        Text(BrowserText.format("Enter the code shown on %@", req.name)).font(.headline)
         // The boxes show what is typed; the field underneath takes the keys (and a paste), clear
         // so its own caret and text never show. Digits only, six at most.
         CodeBoxes(digits: LinkPairing.normalize(typed), active: codeFocused ? LinkPairing.normalize(typed).count : nil)
@@ -258,7 +258,7 @@ struct RemoteBrowser: View {
                 CenteredStatus(symbol: CenteredStatus.moleSad, title: "Unlinked on \(macName)", subtitle: "",
                                showSpinner: false, action: ("Try Again", { link.retry(scope.peer) }))
             } else if !link.isOnline(scope.peer) {
-                CenteredStatus(symbol: CenteredStatus.moleSleep, title: "\(macName) is offline", subtitle: "",
+                CenteredStatus(symbol: CenteredStatus.moleSleep, title: BrowserText.format("%@ is offline", macName), subtitle: "",
                                showSpinner: false, action: ("Try Again", { link.retry(scope.peer) }))
             } else if let p = link.peer(scope.peer), !p.theyAllowSearch {
                 CenteredStatus(symbol: CenteredStatus.moleSad, title: LinkedMacIcon.notSharing(link, p).title,
@@ -270,7 +270,7 @@ struct RemoteBrowser: View {
             } else if loading && children.isEmpty {
                 Spacer(); ProgressView().controlSize(.small); Spacer()
             } else if children.isEmpty {
-                CenteredStatus(symbol: CenteredStatus.moleEmpty, title: "Nothing indexed here", subtitle: "", showSpinner: false)
+                CenteredStatus(symbol: CenteredStatus.moleEmpty, title: BrowserText.ui("Nothing indexed here"), subtitle: "", showSpinner: false)
             } else {
                 // The shared header, as a safe-area bar, exactly as over a folder on this Mac.
                 list.columnHeader {
@@ -335,7 +335,7 @@ struct RemoteBrowser: View {
     /// size, a file no file count.
     @ViewBuilder private func cell(_ col: BrowserColumn, _ c: LinkWire.Child) -> some View {
         switch col {
-        case .kind: Text(place(c) != nil ? "--" : c.folder ? "Folder" : (FileKind(rawValue: c.kind)?.singular ?? "--"))
+        case .kind: Text(place(c) != nil ? "--" : c.folder ? BrowserText.ui("Folder") : (FileKind(rawValue: c.kind)?.singular ?? "--"))
         case .dateModified:
             Text(c.modified > 0 ? Date(timeIntervalSince1970: c.modified).formatted(date: .abbreviated, time: .shortened) : "--")
         case .size: Text(!c.folder && c.size > 0 ? ByteSize.file(c.size) : "--")

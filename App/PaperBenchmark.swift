@@ -250,7 +250,7 @@ extension AppModel {
         let a = NSAlert()
         a.messageText = message
         a.informativeText = detail
-        a.addButton(withTitle: "OK")
+        a.addButton(withTitle: BrowserText.ui("OK"))
         a.runModal()
     }
 }

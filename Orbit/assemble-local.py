@@ -1,7 +1,7 @@
 """Assemble a local preview. Does not install, publish, or bundle model weights."""
 from pathlib import Path as P
 import sys, shutil, plistlib, subprocess as sp
-name="Marmot"
+name="Marmot Go"
 src=P(sys.argv[1])/'Contents/Resources'
 out=P(sys.argv[2])/(name+'.app')
 c=out/'Contents'

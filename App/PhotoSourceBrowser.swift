@@ -59,7 +59,7 @@ struct PhotoSourceBrowser: View {
                 Spacer(); ProgressView().controlSize(.small); Spacer()
             } else if hits.isEmpty {
                 Spacer()
-                CenteredStatus(symbol: CenteredStatus.moleEmpty, title: "Nothing indexed here", subtitle: "")
+                CenteredStatus(symbol: CenteredStatus.moleEmpty, title: BrowserText.ui("Nothing indexed here"), subtitle: "")
                 Spacer()
             } else if model.viewMode == .grid {
                 gridBody

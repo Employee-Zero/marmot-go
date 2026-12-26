@@ -90,7 +90,7 @@ struct ProfilingSheet: View {
                                 .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
                         }
                     } else {
-                        Text(phase.isEmpty ? "Working\u{2026}" : phase)
+                        Text(phase.isEmpty ? BrowserText.ui("Working\u{2026}") : phase)
                             .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }

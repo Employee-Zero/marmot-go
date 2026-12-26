@@ -30,7 +30,23 @@ enum InterfaceLanguage: String, CaseIterable {
 
 struct LanguageSetting: View {
     @State private var selected = InterfaceLanguage.saved(in: .standard, domain: Bundle.main.bundleIdentifier ?? "")
+    @State private var restartPrompt = false
     @State private var failed = false
+
+    private var promptInChinese: Bool {
+        selected == .simplifiedChinese || (selected == .system && BrowserText.chinese)
+    }
+
+    private var restartTitle: String {
+        promptInChinese ? "重新打开土拨鼠以切换语言" : "Reopen Marmot Go to change the language"
+    }
+
+    private var restartMessage: String {
+        promptInChinese ? "重新打开后，菜单、设置和其他应用界面将使用所选语言。"
+                        : "Menus, settings, and other app controls will use the selected language after reopening."
+    }
+
+    private var restartButton: String { promptInChinese ? "立即重启" : "Restart Now" }
 
     var body: some View {
         Section {
@@ -42,18 +58,26 @@ struct LanguageSetting: View {
             .onChange(of: selected) { _, language in
                 language.save(in: .standard)
                 failed = false
+                restartPrompt = language != InterfaceLanguage.atLaunch
             }
             if selected != InterfaceLanguage.atLaunch {
                 HStack {
-                    Text(BrowserText.label("重新打开应用后生效。", "Reopen the app to apply this change."))
+                    Text(failed ? (promptInChinese ? "请手动退出并重新打开土拨鼠。" : "Quit and reopen Marmot Go to apply the change.") : restartTitle)
                         .foregroundStyle(.secondary)
                     Spacer()
                     if !failed {
-                        Button(BrowserText.label("退出并重新打开", "Quit & Reopen")) { reopen() }
+                        Button(restartButton) { reopen() }
                             .controlSize(.small)
                     }
                 }
             }
+        }
+        .alert(restartTitle, isPresented: $restartPrompt) {
+            Button(restartButton) { reopen() }
+                .keyboardShortcut(.defaultAction)
+            Button(promptInChinese ? "稍后" : "Later", role: .cancel) {}
+        } message: {
+            Text(restartMessage)
         }
     }
 
@@ -69,6 +93,7 @@ struct LanguageSetting: View {
             done
             """, "reopen", String(ProcessInfo.processInfo.processIdentifier), Bundle.main.bundlePath]
         do {
+            UserDefaults.standard.synchronize()
             try waiter.run()
             NSApp.terminate(nil)
         } catch { failed = true }

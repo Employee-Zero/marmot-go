@@ -9,8 +9,8 @@ struct Chord: Codable, Equatable {
     let code: UInt32
     let mods: UInt32
     let title: String
-    static let preferred = Chord(code: 49, mods: UInt32(optionKey), title: "⌥ Space")
-    static let alternate = Chord(code: 49, mods: UInt32(controlKey | optionKey), title: "⌃⌥ Space")
+    static let preferred = Chord(code: 49, mods: UInt32(optionKey), title: ("⌥ " + BrowserText.ui("Space")))
+    static let alternate = Chord(code: 49, mods: UInt32(controlKey | optionKey), title: ("⌃⌥ " + BrowserText.ui("Space")))
     static func read(_ e: NSEvent) -> Chord? {
         let flags = e.modifierFlags
         var mask = 0, glyphs = ""
@@ -22,7 +22,7 @@ struct Chord: Codable, Equatable {
         guard mask & (controlKey | optionKey | cmdKey) != 0,
               let key = e.charactersIgnoringModifiers?.uppercased(), !key.isEmpty,
               e.keyCode == 49 || key.allSatisfy({ $0.isLetter || $0.isNumber || $0.isPunctuation }) else { return nil }
-        return Chord(code: UInt32(e.keyCode), mods: UInt32(mask), title: glyphs + (e.keyCode == 49 ? " Space" : key))
+        return Chord(code: UInt32(e.keyCode), mods: UInt32(mask), title: glyphs + (e.keyCode == 49 ? (" " + BrowserText.ui("Space")) : key))
     }
 }
 

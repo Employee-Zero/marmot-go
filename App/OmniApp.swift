@@ -291,6 +291,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 enum LocalEntry {
     @MainActor static func main() {
         guard CommandLine.arguments.dropFirst().first == "--local-compatibility-check" else {
+            _ = InterfaceLanguage.atLaunch
             OmniApp.main()
             return
         }
@@ -330,7 +331,7 @@ struct OmniApp: App {
     @State private var showGoToFolder = false
 
     var body: some Scene {
-        Window("Marmot", id: "main") {
+        Window("Marmot Go", id: "main") {
             ContentView()
                 .environment(model)
                 .environment(ocr)
@@ -447,9 +448,9 @@ private struct OmniCommands: Commands {
         // quitting - not a job that pins this Mac for minutes; it sat one slip below About,
         // and its real home is Settings > Performance, where it still is (in developer mode).
         CommandGroup(replacing: .appInfo) {
-            Button(BrowserText.ui("About Marmot")) { showAbout() }
+            Button(BrowserText.ui("About Marmot Go")) { showAbout() }
             Divider()
-            Button("Check for Updates\u{2026}") { Updater.check(userInitiated: true) }
+            Button(BrowserText.ui("Check for Updates…")) { Updater.check(userInitiated: true) }
         }
         // Cmd-V/C/A are routed: when a text field is being edited they do the standard text
         // paste/copy/select-all; otherwise they act on the search results - Cmd-V searches by a
@@ -523,7 +524,7 @@ private struct OmniCommands: Commands {
                 // after a run. So the one gesture that hands the GPU back POLITELY, keeping the
                 // queue, was the hard one to reach, while Stop - which discards the queue - had
                 // Cmd-. Same argument as the context-menu items promoted in the menu-bar audit.
-                Button(ocr.isPaused ? "Resume Transcribing" : "Pause Transcribing") {
+                Button(ocr.isPaused ? BrowserText.ui("Resume Transcribing") : BrowserText.ui("Pause Transcribing")) {
                     ocr.isPaused ? ocr.resume() : ocr.pause()
                 }
                 .keyboardShortcut(".", modifiers: [.command, .option])
@@ -562,7 +563,7 @@ private struct OmniCommands: Commands {
             Button("Find Similar") { model.findSimilarSelected() }
                 .keyboardShortcut("f", modifiers: [.command, .option])
                 .disabled(!sel.hasSelection || multi)
-            Button(multi ? "Copy \(sel.pathsCount) Paths" : "Copy Path") { model.copySelectedPaths() }
+            Button(multi ? BrowserText.format("Copy %@ Paths", sel.pathsCount.formatted()) : BrowserText.ui("Copy Path")) { model.copySelectedPaths() }
                 .keyboardShortcut("c", modifiers: [.command, .option])
                 .disabled(!sel.hasSelection)
             // Native share picker over the whole selection, mirroring the context menu. Like
@@ -649,7 +650,7 @@ private struct OmniCommands: Commands {
             // menu with no sidebar item at all, so on Tahoe the only way to unhide the sidebar
             // was the toolbar button. Same responder-chain action and chord as the system item,
             // so if AppKit ever does add one back this is the same command twice, not a clash.
-            Button(model.sidebarShown ? "Hide Sidebar" : "Show Sidebar") { NSApp.sendAction(Selector(("toggleSidebar:")), to: nil, from: nil) }
+            Button(model.sidebarShown ? BrowserText.ui("Hide Sidebar") : BrowserText.ui("Show Sidebar")) { NSApp.sendAction(Selector(("toggleSidebar:")), to: nil, from: nil) }
                 .keyboardShortcut("s", modifiers: [.command, .control])
             OrbitToolbarMenu()
             SidebarItemsMenu(model: model)
@@ -663,7 +664,7 @@ private struct OmniCommands: Commands {
             Menu(BrowserText.label("文字大小", "Text Size")) {
                 Picker(BrowserText.label("文字大小", "Text Size"), selection: $typePercent) {
                     ForEach([90, 100, 105, 110, 115, 120, 125, 130, 140, 150, 160], id: \.self) { n in
-                        Text(n == 130 ? "13 pt · Finder" : String(format: n % 10 == 0 ? "%.0f pt" : "%.1f pt", Double(n) / 10)).tag(n)
+                        Text(n == 130 ? BrowserText.ui("13 pt · Finder") : String(format: n % 10 == 0 ? "%.0f pt" : "%.1f pt", Double(n) / 10)).tag(n)
                     }
                 }.pickerStyle(.inline)
             }
@@ -674,7 +675,7 @@ private struct OmniCommands: Commands {
             .pickerStyle(.inline)
             .labelsHidden()
             Picker("Sort By", selection: Binding(get: { model.sortOrder }, set: { model.sortOrder = $0 })) {
-                ForEach(SortOrder.allCases) { Text($0.title).tag($0) }
+                ForEach(SortOrder.allCases) { Text(BrowserText.ui($0.title)).tag($0) }
             }
         }
         // FINDER HAS A GO MENU AND WE DID NOT. Dumped both menu bars through the accessibility
@@ -682,7 +683,7 @@ private struct OmniCommands: Commands {
         // buried in View, there was no way up a level, no way to jump to an indexed root, and
         // no Go to Folder at all. Finder's order is kept - navigation, then places, then the
         // typed path - so the muscle memory transfers.
-        CommandMenu("Go") {
+        CommandMenu(BrowserText.ui("Go")) {
             Button("Back") { model.goBack() }
                 .keyboardShortcut("[", modifiers: .command)
                 .disabled(!model.canGoBack)
@@ -750,10 +751,10 @@ private struct OmniCommands: Commands {
     /// not a vague "Ignore folder" with no indication of which.
     private var ignoreFolderTitle: String {
         guard let folder = model.menuSelection.enclosingFolder, model.canIgnoreFolder(folder) else {
-            return "Ignore Enclosing Folder"
+            return BrowserText.ui("Ignore Enclosing Folder")
         }
         let name = folder.components(separatedBy: "/").last ?? ""
-        return "Ignore Folder \u{201C}\(name)\u{201D}"
+        return BrowserText.format("Ignore Folder “%@”", name)
     }
 
     /// The transcript pane's selection, searched. Reads the FIRST RESPONDER rather than any state
@@ -774,7 +775,7 @@ private struct OmniCommands: Commands {
             w.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true); return
         }
         let win = NSWindow(contentViewController: NSHostingController(rootView: ShortcutsView()))
-        win.title = "Keyboard Shortcuts"
+        win.title = BrowserText.ui("Keyboard Shortcuts")
         win.styleMask = [.titled, .closable]
         win.isReleasedWhenClosed = false      // keep the retained instance so reopening is instant
         win.center()

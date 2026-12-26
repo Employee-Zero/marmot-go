@@ -1,13 +1,13 @@
 import AppKit
 
-/// The local agent validates the upstream release and applies Marmot's changes before installing.
+/// The local agent validates the upstream release and applies Marmot Go's changes before installing.
 @MainActor enum Updater {
     static func checkOnLaunchIfDue() {}
     static func promptForPerfScript(url: String) { check(userInitiated:true) }
     static func check(userInitiated:Bool) {
         guard userInitiated else { return }
         let alert = NSAlert()
-        alert.messageText = BrowserText.ui("Marmot")
+        alert.messageText = BrowserText.ui("Marmot Go")
         do {
             let root = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/OmniLocal")
             guard FileManager.default.fileExists(atPath:root.appendingPathComponent("marmot-update.py").path) else {
@@ -20,9 +20,9 @@ import AppKit
             try job.run()
             job.waitUntilExit()
             guard job.terminationStatus == 0 else { throw CocoaError(.executableRuntimeMismatch) }
-            alert.informativeText = BrowserText.label("正在后台检查更新。兼容版本将在退出土拨鼠后安装。","Checking in the background. Compatible updates install after you quit Marmot.")
+            alert.informativeText = BrowserText.label("正在后台检查更新。兼容版本将在退出土拨鼠后安装。","Checking in the background. Compatible updates install after you quit Marmot Go.")
         } catch {
-            alert.informativeText = BrowserText.label("自动更新不可用。请使用土拨鼠安装包更新。","Automatic updates are unavailable. Use a Marmot installer to update.")
+            alert.informativeText = BrowserText.label("自动更新不可用。请使用土拨鼠安装包更新。","Automatic updates are unavailable. Use a Marmot Go installer to update.")
         }
         alert.runModal()
     }

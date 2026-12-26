@@ -3,19 +3,19 @@
 <plist version="1.0">
 <dict>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Marmot asks QuickTime Player to open a recording at the moment that matched your search.</string>
+	<string>Marmot Go asks QuickTime Player to open a recording at the moment that matched your search.</string>
 	<key>NSServices</key>
 	<array>
 		<dict>
 			<key>NSMenuItem</key>
 			<dict>
 				<key>default</key>
-				<string>Search in Marmot</string>
+				<string>Search in Marmot Go</string>
 			</dict>
 			<key>NSMessage</key>
 			<string>searchOmni</string>
 			<key>NSPortName</key>
-			<string>Marmot</string>
+			<string>Marmot Go</string>
 			<key>NSSendTypes</key>
 			<array>
 				<string>public.utf8-plain-text</string>

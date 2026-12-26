@@ -714,7 +714,7 @@ struct ResultRow: View {
                     }
                     .buttonStyle(.plain)
                     .help("Matching passages  \u{2192}")
-                    .accessibilityLabel(expanded ? "Hide matching passages" : "Show matching passages")
+                    .accessibilityLabel(expanded ? BrowserText.ui("Hide matching passages") : BrowserText.ui("Show matching passages"))
                 } else {
                     Color.clear
                 }

@@ -303,7 +303,7 @@ struct ContentView: View {
         case .waitingForIndex(let why):
             IndexWaitingView(message: why)
         case .repairingIndex:
-            IndexWaitingView(message: "Checking the index\u{2026}")
+            IndexWaitingView(message: BrowserText.ui("Checking the index\u{2026}"))
         case .indexNewer:
             IndexNewerView()
         case .ready:
@@ -437,17 +437,17 @@ struct ContentView: View {
             } else if showsClipboardOff {
                 // The one status screen with a subtitle: it asks for a turn-on, and the title alone
                 // does not say what turning it on gets you.
-                CenteredStatus(symbol: CenteredStatus.moleSleep, title: "Clipboard history is off",
-                               subtitle: "Saves the text and images you copy so you can search them.",
+                CenteredStatus(symbol: CenteredStatus.moleSleep, title: BrowserText.ui("Clipboard history is off"),
+                               subtitle: BrowserText.ui("Saves the text and images you copy so you can search them."),
                                action: ("Turn On", { model.setClipboardEnabled(true) }),
                                prominent: true)
             } else if showsScreenshotsOff {
-                CenteredStatus(symbol: CenteredStatus.moleSleep, title: "Screenshots are off",
-                               subtitle: "Takes a screenshot when you use the Mac, so you can search what was on screen.",
+                CenteredStatus(symbol: CenteredStatus.moleSleep, title: BrowserText.ui("Screenshots are off"),
+                               subtitle: BrowserText.ui("Takes a screenshot when you use the Mac, so you can search what was on screen."),
                                action: ("Turn On", { model.setScreenshotsEnabled(true) }),
                                prominent: true)
             } else if showsScreenshotsDenied {
-                CenteredStatus(symbol: CenteredStatus.moleSerious, title: "Screen recording is not allowed",
+                CenteredStatus(symbol: CenteredStatus.moleSerious, title: BrowserText.ui("Screen recording is not allowed"),
                                subtitle: "",
                                action: ("Open Privacy Settings", { AppModel.openScreenRecordingSettings() }),
                                prominent: true)
@@ -770,7 +770,7 @@ private struct QualifierBar: View {
             }
             Spacer(minLength: 8)
             Button { model.toggleLiteralQuery() } label: {
-                Label(model.literalQuery ? "Use Filters" : "As Plain Query",
+                Label(model.literalQuery ? BrowserText.ui("Use Filters") : BrowserText.ui("As Plain Query"),
                       systemImage: model.literalQuery ? "line.3.horizontal.decrease.circle" : "quote.opening")
             }
             .buttonStyle(.bordered).controlSize(.small)
@@ -797,7 +797,7 @@ private struct FileQueryChip: View {
             Image(systemName: symbol)
                 .foregroundStyle(.secondary).frame(width: 18)
             Thumbnail(path: fileQuery.url.path, side: 18, corner: 4)
-            Text(fileQuery.similar ? "Similar to" : "Searching by").foregroundStyle(.secondary)
+            Text(fileQuery.similar ? BrowserText.ui("Similar to") : BrowserText.ui("Searching by")).foregroundStyle(.secondary)
             Text(fileQuery.url.lastPathComponent).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
             Spacer(minLength: 8)
             Button { model.clearFileQuery() } label: { Image(systemName: "xmark.circle.fill") }
@@ -906,12 +906,12 @@ private struct EmptyResults: View {
             CenteredStatus(symbol: CenteredStatus.moleSad, title: "Couldn\u{2019}t search \(model.link.name(of: scope.peer))",
                            subtitle: why, showSpinner: false)
         } else if !model.hasSources {
-            CenteredStatus(symbol: CenteredStatus.moleSleep, title: "Add folders to search",
+            CenteredStatus(symbol: CenteredStatus.moleSleep, title: BrowserText.ui("Add folders to search"),
                            subtitle: "", showSpinner: false,
                            action: ("Add\u{2026}", { SourcePicker.add(to: model) }),
                            prominent: true)
         } else if let err = model.queryError {
-            CenteredStatus(symbol: "exclamationmark.magnifyingglass", title: "Couldn\u{2019}t search by that file",
+            CenteredStatus(symbol: "exclamationmark.magnifyingglass", title: BrowserText.ui("Couldn\u{2019}t search by that file"),
                            subtitle: err, showSpinner: false)
         } else if model.indexObsolete && model.hasQuery {
             // A dim/model mismatch makes every search return nothing; explain it and offer both the
@@ -940,7 +940,7 @@ private struct EmptyResults: View {
             // The count sits in the BUTTON, the only thing that acts on it. As a subtitle it
             // restated the title and then named the mechanism doing it.
             CenteredStatus(symbol: CenteredStatus.moleSad,
-                           title: "No results above \(Int(model.minScore * 100))%",
+                           title: BrowserText.format("No results above %@%%", Int(model.minScore * 100).formatted()),
                            subtitle: "", showSpinner: false,
                            action: (ContentView.weakerMatchesTitle(model.hiddenWeaker),
                                     { model.showWeakerMatches() }))
@@ -948,13 +948,13 @@ private struct EmptyResults: View {
             // Filters can hide every result; the empty state is the only place left to escape
             // them. The cause goes in the TITLE - as a subtitle it was a sentence explaining the
             // button underneath it.
-            CenteredStatus(symbol: CenteredStatus.moleSad, title: "No matches with these filters",
+            CenteredStatus(symbol: CenteredStatus.moleSad, title: BrowserText.ui("No matches with these filters"),
                            subtitle: "", showSpinner: false,
                            action: ("Clear Filters", { model.clearFilters() }))
         } else {
             // No subtitle. "Try a different phrase" is the only thing anyone could do here, so
             // saying it adds a line and no information.
-            CenteredStatus(symbol: CenteredStatus.moleSad, title: "No matches", subtitle: "", showSpinner: false)
+            CenteredStatus(symbol: CenteredStatus.moleSad, title: BrowserText.ui("No matches"), subtitle: "", showSpinner: false)
         }
     }
 }
@@ -1066,7 +1066,7 @@ struct EngineFailedView: View {
     var body: some View {
         VStack(spacing: 12) {
             Image(systemName: "exclamationmark.triangle").font(.system(size: 44, weight: .light)).foregroundStyle(.tertiary)
-            Text("Marmot can\u{2019}t load its model").font(.title)
+            Text("Marmot Go can\u{2019}t load its model").font(.title)
             HStack {
                 Button("Retry") { model.retryBootstrap() }.buttonStyle(.borderedProminent)
                 Button("Choose Model Folder\u{2026}") { pickModel() }
@@ -1116,8 +1116,8 @@ struct IndexNewerView: View {
     var body: some View {
         VStack(spacing: 12) {
             Image(systemName: "arrow.down.circle").font(.system(size: 44, weight: .light)).foregroundStyle(.tertiary)
-            Text("This index needs a newer Marmot").font(.title)
-            Text("It was written by a newer version. Update Marmot to open it.").foregroundStyle(.secondary)
+            Text("This index needs a newer Marmot Go").font(.title)
+            Text("It was written by a newer version. Update Marmot Go to open it.").foregroundStyle(.secondary)
                 .multilineTextAlignment(.center).frame(maxWidth: 460)
             Button("Check for Updates\u{2026}") { Updater.check(userInitiated: true) }
                 .buttonStyle(.borderedProminent).controlSize(.large)

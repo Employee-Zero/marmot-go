@@ -29,7 +29,7 @@ enum SourcePicker {
         panel.canChooseFiles = true
         panel.treatsFilePackagesAsDirectories = false
         panel.allowsMultipleSelection = true
-        panel.prompt = "Add"
+        panel.prompt = BrowserText.ui("Add")
         let gate = PanelGate()
         panel.delegate = gate                 // weak; `gate` outlives the modal run below
         guard panel.runModal() == .OK else { return }

@@ -272,7 +272,7 @@ struct Sidebar: View {
     /// Show Map on a selected folder wiped itself one update later.
     @State private var unmarkedOnly = false
     @AppStorage("local.showIndex") private var showIndex = true
-    @AppStorage("local.indexExpanded") private var indexExpanded = false
+    @AppStorage("local.indexExpanded") private var indexExpanded = true
     @State private var folds = SidebarFolds.load()
 
 
@@ -925,6 +925,7 @@ struct DayRow: View {
         f.dateStyle = .medium
         f.timeStyle = .none
         f.doesRelativeDateFormatting = true
+        f.locale = BrowserText.locale
         return f
     }()
 
@@ -934,14 +935,14 @@ struct DayRow: View {
         if month {
             // "September" this year, "September 2025" before it, in the system's locale.
             return cal.isDate(day, equalTo: today, toGranularity: .year)
-                ? day.formatted(.dateTime.month(.wide)) : day.formatted(.dateTime.month(.wide).year())
+                ? day.formatted(.dateTime.locale(BrowserText.locale).month(.wide)) : day.formatted(.dateTime.locale(BrowserText.locale).month(.wide).year())
         }
         // The formatter words a date against the clock's own day: it is given the clock's today or
         // yesterday, for the day that is `today`'s.
         if let back = SidebarFolds.daysBack(day, from: today), back <= 1,
            let same = cal.date(byAdding: .day, value: -back, to: Date()) { return relative.string(from: same) }
         let sameYear = cal.isDate(day, equalTo: today, toGranularity: .year)
-        return sameYear ? day.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+        return sameYear ? day.formatted(.dateTime.locale(BrowserText.locale).weekday(.abbreviated).month(.abbreviated).day())
                         : day.formatted(.dateTime.month(.abbreviated).day().year())
     }
 
@@ -1407,7 +1408,7 @@ private struct FolderRow: View {
         .onHover { hovered = $0 }
         // While this folder indexes, the row tooltip shows live progress;
         // otherwise the full path (useful when the name is truncated).
-        .help(model.isFolderPaused(url) || model.userPaused ? "Paused"
+        .help(model.isFolderPaused(url) || model.userPaused ? BrowserText.ui("Paused")
               : ((RootIndexState.isActive(model, url) || model.isFolderQueued(url)) && !RootIndexState.isFinished(model, url) ? RootIndexState.indexingHelp(model, url) : url.path))
         // Native source-list management: right-click to act. IDENTICAL to the menu the browser
         // gives a folder - one builder, no list of items kept in step by hand; the root-only

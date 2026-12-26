@@ -71,7 +71,7 @@ struct SearchToolbar: ViewModifier {
                 // `folder`, the same symbol OCR's Open Document uses. The two are the same verb.
                 Label("Search by File\u{2026}", systemImage: "folder")
             }
-            .help("Search by File  \u{21e7}\u{2318}O")
+            .help(BrowserText.ui("Search by File") + "  ⇧⌘O")
             .accessibilityLabel("Search by File")
         }
         ToolbarItem(id: "search.share", placement: trailingPlacement) { ShareItem() }
@@ -235,7 +235,7 @@ private struct OCRModeItem: View {
                       symbol: "text.viewfinder",
                       title: model.ocrMode ? "Back to Search" : "Transcribe a Document")
             .help(model.ocrMode ? "Back to search  \u{2325}\u{2318}O" : "Transcribe a document  \u{2325}\u{2318}O")
-            .accessibilityLabel(model.ocrMode ? "Back to search" : "Transcribe a document")
+            .accessibilityLabel(model.ocrMode ? BrowserText.ui("Back to search") : BrowserText.ui("Transcribe a document"))
             .accessibilityIdentifier("ocr.toggle")
     }
 }
@@ -247,7 +247,7 @@ private struct ServeItem: View {
         ToolbarToggle(isOn: Binding(get: { model.serving.isOn },
                                     set: { model.serving.enabled = $0 }),
                       symbol: "network",
-                      title: "Serve over HTTP")
+                      title: BrowserText.ui("Serve over HTTP"))
             .disabled(model.serving.pausedForBenchmark)
             .help(servingHelp)
             .accessibilityLabel("Serve over HTTP")
@@ -336,10 +336,10 @@ private struct SortViewItem: View {
             ControlGroup {
                 Menu {
                     Picker("Sort By", selection: Binding(get: { model.sortOrder }, set: { model.sortOrder = $0 })) {
-                        ForEach(SortOrder.allCases) { Text($0.title).tag($0) }
+                        ForEach(SortOrder.allCases) { Text(BrowserText.ui($0.title)).tag($0) }
                     }
                 } label: { Image(systemName: "arrow.up.arrow.down") }
-                .help("Sort by \(model.sortOrder.title)")
+                .help(BrowserText.format("Sort by %@", BrowserText.ui(model.sortOrder.title)))
                 .accessibilityLabel("Sort results")
 
                 ViewModePicker()
@@ -355,7 +355,7 @@ private struct SortViewItem: View {
                 }
                 Divider()
                 Picker("Sort By", selection: Binding(get: { model.sortOrder }, set: { model.sortOrder = $0 })) {
-                    ForEach(SortOrder.allCases) { Text($0.title).tag($0) }
+                    ForEach(SortOrder.allCases) { Text(BrowserText.ui($0.title)).tag($0) }
                 }
             } label: {
                 Label("View Options", systemImage: "slider.horizontal.3")
@@ -428,7 +428,7 @@ struct FilterItem: View {
                 ForEach(model.indexedExts, id: \.self) { Text(".\($0)").tag($0) }
             }
             Picker("Date", selection: Binding(get: { model.dateRange }, set: { model.dateRange = $0 })) {
-                ForEach(DateRange.presets) { Text($0.title).tag($0) }
+                ForEach(DateRange.presets) { Text(BrowserText.ui($0.title)).tag($0) }
                 // The range typed in the box, so the menu shows what is on.
                 if !DateRange.presets.contains(model.dateRange) { Text(model.dateRange.title).tag(model.dateRange) }
             }

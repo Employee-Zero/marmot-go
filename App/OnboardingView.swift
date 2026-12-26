@@ -17,10 +17,10 @@ struct OnboardingView: View {
         VStack(spacing: 18) {
             // The plain mole, through the same view as every status screen: one size, one colour.
             StatusGlyph(symbol: CenteredStatus.mole)
-            Text("Welcome to Marmot")
+            Text("Welcome to Marmot Go")
                 .font(.title).fontWeight(.semibold)
             // Names what downloads, so a second download right after install is not read as a mistake.
-            Text("Marmot needs its search model before it can start.")
+            Text("Marmot Go needs its search model before it can start.")
                 .font(.callout).foregroundStyle(.secondary)
                 .multilineTextAlignment(.center).frame(maxWidth: 440)
 
@@ -37,12 +37,12 @@ struct OnboardingView: View {
             // Storage > Model keeps an explicit Change... for the rare case, where the surrounding
             // context makes it honest.
             VStack(spacing: 10) {
-                ModelDownloadButton(title: "Embedding Model", detail: "", bytes: size.downloadBytes,
+                ModelDownloadButton(title: BrowserText.ui("Embedding Model"), detail: "", bytes: size.downloadBytes,
                                     download: model.embeddingDownload, prominent: true, isDefault: true) { model.downloadModel(size) }
-                ModelDownloadButton(title: "OCR Model", detail: "Optional", bytes: OCRModelCatalog.downloadBytes,
+                ModelDownloadButton(title: BrowserText.ui("OCR Model"), detail: BrowserText.ui("Optional"), bytes: OCRModelCatalog.downloadBytes,
                                     download: model.ocrDownload, installed: !model.ocrInstalled.isEmpty) { model.downloadOCRModel() }
                 if DecisionModelCatalog.runsHere {
-                    ModelDownloadButton(title: "Decision Model", detail: "Optional", bytes: DecisionModelCatalog.downloadBytes,
+                    ModelDownloadButton(title: BrowserText.ui("Decision Model"), detail: BrowserText.ui("Optional"), bytes: DecisionModelCatalog.downloadBytes,
                                         download: model.decisionDownload, installed: model.decisionInstalled) { model.downloadDecisionModel() }
                 }
             }

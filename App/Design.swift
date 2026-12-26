@@ -228,6 +228,10 @@ enum BrowserText {
     static let chinese = (Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first ?? "en").hasPrefix("zh")
     static func ui(_ key:String) -> String { NSLocalizedString(key,comment:"") }
     static func label(_ zh: String, _ en: String) -> String { chinese ? zh : en }
+    static func format(_ key: String, _ values: CVarArg...) -> String {
+        String(format: ui(key), arguments: values)
+    }
+    static let locale = Locale(identifier: chinese ? "zh-Hans" : "en")
     static let reveal = label("在主窗口中显示", "Show in Main Window")
 }
 

@@ -215,9 +215,9 @@ enum HistoryMode: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .auto: return "Automatically"
-        case .onSubmit: return "When I press Return"
-        case .manual: return "Only when I bookmark"
+        case .auto: return BrowserText.ui("Automatically")
+        case .onSubmit: return BrowserText.ui("When I press Return")
+        case .manual: return BrowserText.ui("Only when I bookmark")
         }
     }
 }
@@ -227,11 +227,11 @@ enum SortOrder: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .relevance: return "Relevance"
-        case .name: return "Name"
-        case .kind: return "Kind"
-        case .folder: return "Folder"
-        case .dateModified: return "Date Modified"
+        case .relevance: return BrowserText.ui("Relevance")
+        case .name: return BrowserText.ui("Name")
+        case .kind: return BrowserText.ui("Kind")
+        case .folder: return BrowserText.ui("Folder")
+        case .dateModified: return BrowserText.ui("Date Modified")
         }
     }
     /// The direction a first click on its column header gives: names A to Z, the rest best,
@@ -1815,13 +1815,13 @@ final class AppModel {
             guard let first = shots.first else { return }
             let alert = NSAlert()
             if shots.count == 1 {
-                alert.messageText = "Delete this screenshot?"
+                alert.messageText = BrowserText.ui("Delete this screenshot?")
                 alert.informativeText = Date(timeIntervalSince1970: first.time).formatted(date: .abbreviated, time: .standard)
             } else {
-                alert.messageText = "Delete \(shots.count.formatted()) screenshots?"
+                alert.messageText = BrowserText.format("Delete %@ screenshots?", shots.count.formatted())
             }
             alert.addButton(withTitle: "Delete")
-            alert.addButton(withTitle: "Cancel")
+            alert.addButton(withTitle: BrowserText.ui("Cancel"))
             alert.buttons.first?.hasDestructiveAction = true
             if !confirmed {   // not inside this job: ModalPrompt
                 guard await ModalPrompt.response(alert) == .alertFirstButtonReturn else { return }
@@ -2159,7 +2159,7 @@ final class AppModel {
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
-        panel.prompt = "Search"
+        panel.prompt = BrowserText.ui("Search")
         if panel.runModal() == .OK, let url = panel.url { setFileQuery(url) }
     }
     /// Show Quick Look for `url`, or dismiss it when nil.
@@ -3145,10 +3145,10 @@ final class AppModel {
         if migratingIndex { return "Moving your index" }
         if warmingIndex { return "Preparing search" }
         switch storePhase {
-        case .upgradingIndex: return "Upgrading your index"
-        case .compactingIndex: return "Compacting your index"
-        case .loadingIndex:   return "Loading your index"
-        case nil:             return "Loading the Omni model"
+        case .upgradingIndex: return BrowserText.ui("Upgrading your index")
+        case .compactingIndex: return BrowserText.ui("Compacting your index")
+        case .loadingIndex:   return BrowserText.ui("Loading your index")
+        case nil:             return BrowserText.ui("Loading the Omni model")
         }
     }
     var launchSymbol: String { CenteredStatus.moleSerious }
@@ -6042,7 +6042,7 @@ final class AppModel {
         if back, there { return switchModel(to) }
         let a = NSAlert()
         let upgrade = to.variant == modelVariant
-        a.messageText = "\(upgrade ? "Upgrade" : "Switch") to \(to.shortName)?"
+        a.messageText = "\(upgrade ? BrowserText.ui("Upgrade") : BrowserText.ui("Switch")) to \(to.shortName)?"
         var says: [String] = []
         if !there { says.append("Downloads \(ByteSize.file(to.variant.downloadBytes - ModelDownloader.begun(to.variant))).") }
         if upgrade {
@@ -6051,7 +6051,7 @@ final class AppModel {
             says.append("Everything is indexed again. Search finds files as they are done.")
         }
         a.informativeText = says.joined(separator: " ")
-        a.addButton(withTitle: upgrade ? "Upgrade" : "Switch"); a.addButton(withTitle: "Cancel")
+        a.addButton(withTitle: upgrade ? BrowserText.ui("Upgrade") : BrowserText.ui("Switch")); a.addButton(withTitle: BrowserText.ui("Cancel"))
         // A sheet on the window the choice was made in, as the update prompt is.
         let answer: (NSApplication.ModalResponse) -> Void = { r in if r == .alertFirstButtonReturn { self.switchModel(to) } }
         if let window { a.beginSheetModal(for: window, completionHandler: answer) } else { answer(a.runModal()) }
@@ -7469,7 +7469,7 @@ final class AppModel {
             switch self {
             case .fraction(let f):       return "Indexing - \(Int(f * 100))%"
             case .borrowed(let r, let f): return "Indexing \((r as NSString).lastPathComponent) - \(Int(f * 100))%"
-            case .indeterminate:         return "Indexing\u{2026}"
+            case .indeterminate:         return BrowserText.ui("Indexing\u{2026}")
             }
         }
     }
