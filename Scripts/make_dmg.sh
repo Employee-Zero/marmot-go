@@ -1,7 +1,7 @@
 #!/bin/bash
-# Package a built Omni.app into a drag-to-install DMG with the classic installer layout
+# Package a built Marmot.app into a drag-to-install DMG with the classic installer layout
 # (app icon + arrow -> Applications, on a background image).
-#   ./Scripts/make_dmg.sh [path/to/Omni.app] [version]
+#   ./Scripts/make_dmg.sh [path/to/Marmot.app] [version]
 # Defaults: the Release build under .build, and the app's CFBundleShortVersionString.
 #
 # Uses dmgbuild (via uv), which writes the .DS_Store directly - no Finder/AppleScript automation, so
@@ -10,11 +10,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-APP="${1:-.build/xcode-rel/Build/Products/Release/Omni.app}"
+APP="${1:-.build/xcode-rel/Build/Products/Release/Marmot.app}"
 [ -d "$APP" ] || { echo "app not found: $APP (build it first with ./Scripts/build-app.sh Release)"; exit 1; }
 
 VERSION="${2:-$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$APP/Contents/Info.plist")}"
-NAME="Omni"
+NAME="Marmot"
 OUT="dist"
 DMG="$OUT/${NAME}-${VERSION}.dmg"
 BG="$PWD/Scripts/dmg/background.png"
@@ -25,21 +25,21 @@ rm -f "$DMG"
 EXTRA_ARGS=()
 TMP_EXTRA=""
 if [ "${NOTARIZED:-0}" != "1" ]; then
-  TMP_EXTRA="$(mktemp -d)/How to Open Omni.txt"
+  TMP_EXTRA="$(mktemp -d)/How to Open Marmot.txt"
   cat > "$TMP_EXTRA" <<'TXT'
 First launch on macOS
 
 This build is not notarized, so macOS warns the first time you open a downloaded
 copy. To open it (once):
 
-  1. Drag Omni onto Applications.
+  1. Drag Marmot onto Applications.
   2. Open System Settings - Privacy & Security, scroll down, click "Open Anyway".
 
 Or run once in Terminal:
 
-  xattr -dr com.apple.quarantine /Applications/Omni.app
+  xattr -dr com.apple.quarantine /Applications/Marmot.app
 
-On first run Omni downloads the search model.
+On first run Marmot downloads the search model.
 TXT
   EXTRA_ARGS=(-D "extra=$TMP_EXTRA")
 fi

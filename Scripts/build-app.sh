@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build Omni.app (Release by default: ./Scripts/build-app.sh [Debug|Release]).
+# Build Marmot.app (Release by default: ./Scripts/build-app.sh [Debug|Release]).
 #
 # Why this script instead of a plain `xcodebuild`:
 # swift-tokenizers ships its Rust backend as an SE-0482 `staticLibrary` artifactbundle. SwiftPM
@@ -76,4 +76,4 @@ xcodebuild -project Omni.xcodeproj -scheme Omni -configuration "$CONFIG" \
   "${@:2}" \
   build
 
-echo "Built: $PWD/$DD/Build/Products/$CONFIG/Omni.app"
+echo "Built: $PWD/$DD/Build/Products/$CONFIG/Marmot.app"

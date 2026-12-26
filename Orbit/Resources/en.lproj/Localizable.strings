@@ -82,7 +82,7 @@
 "Update Index" = "Update Index";
 "Pause Indexing" = "Pause Indexing";
 "Resume Indexing" = "Resume Indexing";
-"About AI Finder" = "About AI Finder";
+"About Marmot" = "About Marmot";
 "Check for Updates…" = "Check for Updates…";
 "Back to Search" = "Back to Search";
 "Transcribe a Document" = "Transcribe a Document";
@@ -94,8 +94,8 @@
 "Find in document" = "Find in document";
 "Allow Screen Recording" = "Allow Screen Recording";
 "Remove from History" = "Remove from History";
-"Welcome to AI Finder" = "Welcome to AI Finder";
-"AI Finder needs its search model before it can start." = "AI Finder needs its search model before it can start.";
+"Welcome to Marmot" = "Welcome to Marmot";
+"Marmot needs its search model before it can start." = "Marmot needs its search model before it can start.";
 "as Gallery" = "as Gallery";
 "as List" = "as List";
 "Sort By" = "Sort By";
@@ -128,3 +128,12 @@
 "Add App…" = "Add App…";
 "Photos" = "Photos";
 "Keep in Index" = "Keep in Index";
+"Marmot" = "Marmot";
+"Marmot can’t load its model" = "Marmot can’t load its model";
+"This index needs a newer Marmot" = "This index needs a newer Marmot";
+"It was written by a newer version. Update Marmot to open it." = "It was written by a newer version. Update Marmot to open it.";
+"Marmot is using" = "Marmot is using";
+"Where Marmot runs" = "Where Marmot runs";
+"Search in Marmot" = "Search in Marmot";
+"Find Similar in Marmot" = "Find Similar in Marmot";
+"Developer mode on" = "Developer mode on";

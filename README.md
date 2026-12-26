@@ -1,42 +1,16 @@
-<div align="center">
+<p align="center"><img src="docs/assets/readme/marmot.png" width="128" alt="Marmot"></p>
 
-<a href="https://hanxiao.io/omni"><img src="site/omni/assets/omni-mascot.png" width="128" alt="Omni"></a>
+# Marmot — AI-Powered Alternative to Mac Finder & Spotlight
 
-# Omni
-
-### Search your Mac by meaning
-
-Documents, photos, audio and video. **All on your Mac's GPU or Neural Engine (ANE).**
-
-```sh
-brew install omni
-```
-
-**[Download](https://hanxiao.io/omni)** &nbsp;·&nbsp; **[Help](https://hanxiao.io/omni/help/)** &nbsp;·&nbsp; **[For agents](https://hanxiao.io/omni/llms.txt)** &nbsp;·&nbsp; **[NeurIPS workshop paper](https://arxiv.org/abs/2608.05543)**
-
-<br>
-
-<a href="https://hanxiao.io/omni">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/demo-dark.webp">
-  <img src="docs/assets/readme/demo-light.webp" width="800" alt="Typing rowing boats on a lake into Omni: photos of boats and a Manet appear as the words are typed">
-</picture>
-</a>
-
-</div>
-
-<br>
+Marmot (土拨鼠) is an independent customization of [Omni by Han Xiao](https://github.com/hanxiao/omni-macos), based on v0.24.3. The original [Apache 2.0 license](LICENSE) and [citation](CITATION.cff) are retained.
 
 ## Installation
 
-`brew install omni`, or download the DMG from [hanxiao.io/omni](https://hanxiao.io/omni) or from
-[Releases](https://github.com/hanxiao/omni-macos/releases) and drag Omni to Applications. Omni runs
-on Apple silicon with macOS 14 or later, and updates itself.
+This build is for local review on Apple silicon running macOS 26. Open `Marmot-0.24.3.dmg` and drag `Marmot.app` to Applications. Quit Omni before replacing it. This local upgrade uses the existing Omni profile and index.
 
-A [film of two and a half minutes](https://hanxiao.io/omni/#films) shows how it works.
+## Upstream documentation
 
-On first launch Omni downloads the embedding model (Nano, 1.9 GB, or Small, 3.1 GB) and, optionally,
-the OCR model (4.5 GB) and the decision model (16.1 GB) from the releases of this repository. Indexing and search then work with the network off.
+The following feature reference is inherited from Omni. Links, package names and release instructions in this section refer to the upstream project.
 
 ## Features
 

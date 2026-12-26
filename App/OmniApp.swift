@@ -3,6 +3,11 @@ import AppKit
 import os
 import OmniKit
 import MLX
+private func localGPUCheck() -> Bool {
+    let a = MLXArray([Float(1), 2, 3])
+    return (a * a).sum().item(Float.self) == 14
+}
+
 
 /// Exits the process immediately on quit, bypassing AppKit's normal exit(). The reason: letting the C
 /// runtime run atexit/static destructors tears down MLX's C++ globals (Scheduler, CompilerCache), which
@@ -283,6 +288,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 @main
+enum LocalEntry {
+    @MainActor static func main() {
+        guard CommandLine.arguments.dropFirst().first == "--local-compatibility-check" else {
+            OmniApp.main()
+            return
+        }
+        // Run only against an isolated snapshot prepared by the local installer.
+        let dir = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support/OmniLocal/probe")
+        do {
+            let db = dir.appendingPathComponent("index.sqlite")
+            guard FileManager.default.fileExists(atPath: db.path),
+                  dir.resolvingSymlinksInPath().path == dir.path,
+                  db.resolvingSymlinksInPath().path == db.path,
+                  Bundle.main.url(forResource: "Omni_OmniKit", withExtension: "bundle") != nil
+            else { exit(31) }
+            let history = try JSONDecoder().decode([HistoryItem].self, from: Data(contentsOf: dir.appendingPathComponent("history.json")))
+            if FileManager.default.fileExists(atPath: Launcher.file.path) {
+                _ = try JSONDecoder().decode(Launcher.Config.self, from: Data(contentsOf: Launcher.file))
+            }
+            let store = try VectorStore(dbURL: db)
+            let summary = [String(store.schemaVersion), String(VectorStore.currentSchemaVersion), omniEmbeddingVersion,
+                           String(store.fileCount), String(store.count), String(store.vectorDim), String(history.count),
+                           String(history.filter { $0.bookmarked }.count)]
+            store.close()
+            guard localGPUCheck() else { exit(32) }
+            print("OMNI-CHECK " + summary.joined(separator: " "))
+            exit(0)
+        } catch { print(error); exit(33) }
+    }
+}
+
 struct OmniApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var model = AppModel()
@@ -294,7 +330,7 @@ struct OmniApp: App {
     @State private var showGoToFolder = false
 
     var body: some Scene {
-        Window("AI Finder", id: "main") {
+        Window("Marmot", id: "main") {
             ContentView()
                 .environment(model)
                 .environment(ocr)
@@ -411,7 +447,7 @@ private struct OmniCommands: Commands {
         // quitting - not a job that pins this Mac for minutes; it sat one slip below About,
         // and its real home is Settings > Performance, where it still is (in developer mode).
         CommandGroup(replacing: .appInfo) {
-            Button(BrowserText.ui("About AI Finder")) { showAbout() }
+            Button(BrowserText.ui("About Marmot")) { showAbout() }
             Divider()
             Button("Check for Updates\u{2026}") { Updater.check(userInitiated: true) }
         }
@@ -701,7 +737,7 @@ private struct OmniCommands: Commands {
                 .disabled(!model.ocrMode)
         }
         CommandGroup(replacing: .help) {
-            Button("Omni Website") { NSWorkspace.shared.open(URL(string: "https://hanxiao.io/omni")!) }
+            Button(BrowserText.label("原项目 Omni 官网","Omni Project Website")) { NSWorkspace.shared.open(URL(string: "https://hanxiao.io/omni")!) }
             Button("Keyboard Shortcuts") { showShortcuts() }
                 .keyboardShortcut("/", modifiers: .command)
         }

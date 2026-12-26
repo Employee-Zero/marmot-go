@@ -15,6 +15,8 @@ targets:
     platform: macOS
     sources:
       - App
+      - path: Orbit/Resources
+        buildPhase: resources
       # SKILL.md is rendered by the same code in the app and in the `omni` command.
       - path: Sources/OmniCLI/AgentSkill.swift
     dependencies:
@@ -54,12 +56,14 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.hanxiao.omni
+        PRODUCT_NAME: Marmot
+        INFOPLIST_KEY_CFBundleDisplayName: Marmot
+        INFOPLIST_KEY_CFBundleIconFile: OmniLocal.icns
         MARKETING_VERSION: "0.24.3"
         CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: complete
-        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # Sign with a stable Apple Development identity (not ad-hoc) so the code signature is
         # consistent across rebuilds. TCC then remembers the Documents/Downloads/Desktop grant
         # instead of re-prompting on every build.
@@ -74,18 +78,18 @@ targets:
         ENABLE_APP_SANDBOX: NO
         INFOPLIST_KEY_LSApplicationCategoryType: "public.app-category.productivity"
         INFOPLIST_KEY_NSHumanReadableCopyright: "Copyright © 2026 Han Xiao"
-        INFOPLIST_KEY_NSDocumentsFolderUsageDescription: "Omni indexes your Documents so you can search them by meaning."
-        INFOPLIST_KEY_NSDownloadsFolderUsageDescription: "Omni indexes your Downloads so you can search them by meaning."
-        INFOPLIST_KEY_NSDesktopFolderUsageDescription: "Omni indexes your Desktop so you can search them by meaning."
+        INFOPLIST_KEY_NSDocumentsFolderUsageDescription: "Marmot indexes your Documents so you can search them by meaning."
+        INFOPLIST_KEY_NSDownloadsFolderUsageDescription: "Marmot indexes your Downloads so you can search them by meaning."
+        INFOPLIST_KEY_NSDesktopFolderUsageDescription: "Marmot indexes your Desktop so you can search them by meaning."
         # Read-only: Omni embeds your photos and videos locally so you can search them by meaning.
         # Nothing is exported, copied, or uploaded, and Omni never writes to the library.
-        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "Omni indexes your Photos library on this Mac so you can search your photos and videos by meaning. Nothing leaves your Mac."
+        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "Marmot indexes your Photos library on this Mac so you can search your photos and videos by meaning. Nothing leaves your Mac."
         INFOPLIST_KEY_LSMinimumSystemVersion: "14.0"
         # Linked Macs (docs/notes/link.md): the Local Network prompt's text, and the one Bonjour
         # type Omni browses and advertises. An array cannot be an INFOPLIST_KEY_ setting, so it is in
         # App/Info.plist, which Xcode merges with the generated keys. Neither is consulted until the
         # user links a Mac: nothing touches the network before that.
-        INFOPLIST_KEY_NSLocalNetworkUsageDescription: "Omni finds and connects to your other Macs running Omni, so you can search them from here."
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: "Marmot finds and connects to your other Macs running Marmot, so you can search them from here."
         INFOPLIST_FILE: App/Info.plist
         # NO `INFOPLIST_KEY_LSMultipleInstancesProhibited` HERE, AND IT IS NOT AN OVERSIGHT.
         # Xcode's INFOPLIST_KEY_ mechanism only honours Apple's whitelisted keys; this is not one,

@@ -1,14 +1,29 @@
 import AppKit
 
-/// Review builds are replaced only by the owner after a successful Orbit build.
+/// The local agent validates the upstream release and applies Marmot's changes before installing.
 @MainActor enum Updater {
     static func checkOnLaunchIfDue() {}
     static func promptForPerfScript(url: String) { check(userInitiated:true) }
     static func check(userInitiated:Bool) {
         guard userInitiated else { return }
         let alert = NSAlert()
-        alert.messageText = "AI Finder"
-        alert.informativeText = BrowserText.label("AI Finder 仅支持手动更新。","AI Finder uses manual updates.")
+        alert.messageText = BrowserText.ui("Marmot")
+        do {
+            let root = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/OmniLocal")
+            guard FileManager.default.fileExists(atPath:root.appendingPathComponent("marmot-update.py").path) else {
+                throw CocoaError(.fileNoSuchFile)
+            }
+            try Data().write(to:root.appendingPathComponent("check-now"))
+            let job = Process()
+            job.executableURL = URL(fileURLWithPath:"/bin/launchctl")
+            job.arguments = ["kickstart","gui/\(getuid())/local.marmot.update"]
+            try job.run()
+            job.waitUntilExit()
+            guard job.terminationStatus == 0 else { throw CocoaError(.executableRuntimeMismatch) }
+            alert.informativeText = BrowserText.label("正在后台检查更新。兼容版本将在退出土拨鼠后安装。","Checking in the background. Compatible updates install after you quit Marmot.")
+        } catch {
+            alert.informativeText = BrowserText.label("自动更新不可用。请使用土拨鼠安装包更新。","Automatic updates are unavailable. Use a Marmot installer to update.")
+        }
         alert.runModal()
     }
 }

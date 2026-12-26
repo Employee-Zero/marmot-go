@@ -1,9 +1,9 @@
-# dmgbuild settings for the Omni installer DMG. Lays out the classic drag-to-install window
+# dmgbuild settings for the Marmot installer DMG. Lays out the classic drag-to-install window
 # (app icon + arrow -> Applications) by writing the .DS_Store directly - no Finder/AppleScript, so
 # it works headless on the self-hosted CI runner without GUI automation permissions.
 #
-#   dmgbuild -s Scripts/dmg/settings.py -D app=<Omni.app> -D bg=<background.png> [-D extra=<file>] \
-#            "Omni <version>" dist/Omni-<version>.dmg
+#   dmgbuild -s Scripts/dmg/settings.py -D app=<Marmot.app> -D bg=<background.png> [-D extra=<file>] \
+#            "Marmot <version>" dist/Marmot-<version>.dmg
 import os.path
 
 app = defines["app"]

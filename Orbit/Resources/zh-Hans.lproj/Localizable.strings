@@ -82,7 +82,7 @@
 "Update Index" = "更新索引";
 "Pause Indexing" = "暂停索引";
 "Resume Indexing" = "继续索引";
-"About AI Finder" = "关于 AI Finder";
+"About Marmot" = "关于土拨鼠";
 "Check for Updates…" = "检查更新…";
 "Back to Search" = "返回搜索";
 "Transcribe a Document" = "识别文档文字";
@@ -94,8 +94,8 @@
 "Find in document" = "在文档中查找";
 "Allow Screen Recording" = "允许录屏";
 "Remove from History" = "从历史记录移除";
-"Welcome to AI Finder" = "欢迎使用 AI Finder";
-"AI Finder needs its search model before it can start." = "开始前，请先下载搜索模型。";
+"Welcome to Marmot" = "欢迎使用土拨鼠";
+"Marmot needs its search model before it can start." = "开始前，请先下载搜索模型。";
 "as Gallery" = "图标视图";
 "as List" = "列表视图";
 "Sort By" = "排序方式";
@@ -128,3 +128,12 @@
 "Add App…" = "添加应用…";
 "Photos" = "照片";
 "Keep in Index" = "保留在索引中";
+"Marmot" = "土拨鼠";
+"Marmot can’t load its model" = "土拨鼠无法加载模型";
+"This index needs a newer Marmot" = "此索引需要新版土拨鼠";
+"It was written by a newer version. Update Marmot to open it." = "请更新土拨鼠后再打开此索引。";
+"Marmot is using" = "土拨鼠当前占用";
+"Where Marmot runs" = "土拨鼠运行方式";
+"Search in Marmot" = "在土拨鼠中搜索";
+"Find Similar in Marmot" = "在土拨鼠中查找相似文件";
+"Developer mode on" = "已开启开发者模式";

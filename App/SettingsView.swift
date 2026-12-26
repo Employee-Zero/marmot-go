@@ -1053,7 +1053,7 @@ private struct MemoryBreakdown: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("AI Finder is using")
+                Text("Marmot is using")
                 Spacer()
                 Text(fmt(sample.total)).foregroundStyle(.secondary)
             }

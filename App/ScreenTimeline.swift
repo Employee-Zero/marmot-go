@@ -853,7 +853,7 @@ struct ScreenTimeline: View {
             if let state {
                 if state.loaded, state.shots.isEmpty {
                     CenteredStatus(symbol: CenteredStatus.moleEmpty, title: "No screenshots yet",
-                                   subtitle: peer == nil && model.screenshotsEnabled ? "Omni takes one when you use the Mac." : "")
+                                   subtitle: peer == nil && model.screenshotsEnabled ? BrowserText.label("使用 Mac 时，土拨鼠会自动截屏。","Marmot takes one when you use the Mac.") : "")
                 } else if let failure = state.failure {
                     CenteredStatus(symbol: CenteredStatus.moleSad, title: failure, subtitle: "", showSpinner: false,
                                    action: ("Try Again", { state.reload() }))

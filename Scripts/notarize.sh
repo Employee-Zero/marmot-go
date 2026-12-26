@@ -1,7 +1,7 @@
 #!/bin/bash
-# Notarize a Developer-ID-signed Omni.app and produce a stapled, notarized DMG.
+# Notarize a Developer-ID-signed Marmot.app and produce a stapled, notarized DMG.
 #
-#   ./Scripts/notarize.sh <notary-profile> [path/to/Omni.app] [version]
+#   ./Scripts/notarize.sh <notary-profile> [path/to/Marmot.app] [version]
 #
 # Prerequisites (one-time):
 #   1. A "Developer ID Application" certificate in the login keychain (Xcode > Settings >
@@ -20,7 +20,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 PROFILE="${1:?usage: notarize.sh <notary-profile> [app] [version]}"
-APP="${2:-.build/xcode-rel/Build/Products/Release/Omni.app}"
+APP="${2:-.build/xcode-rel/Build/Products/Release/Marmot.app}"
 
 # notarytool auth: prefer direct App Store Connect credentials from the environment (AC_APPLE_ID +
 # AC_PASSWORD app-specific password + team id) so it works on a self-hosted runner with no unlocked
@@ -49,7 +49,7 @@ fi
 codesign --verify --deep --strict --verbose=2 "$APP"
 
 echo "==> Notarizing the app"
-ZIP="$(mktemp -d)/Omni.zip"
+ZIP="$(mktemp -d)/Marmot.zip"
 /usr/bin/ditto -c -k --keepParent "$APP" "$ZIP"
 xcrun notarytool submit "$ZIP" "${NOTARY_AUTH[@]}" --wait
 echo "==> Stapling the app"
@@ -58,7 +58,7 @@ xcrun stapler validate "$APP"
 
 echo "==> Packaging the DMG (no Gatekeeper-warning note: this build is notarized)"
 NOTARIZED=1 ./Scripts/make_dmg.sh "$APP" "$VERSION"
-DMG="dist/Omni-${VERSION}.dmg"
+DMG="dist/Marmot-${VERSION}.dmg"
 
 # Sign the disk image itself with Developer ID before notarizing. The stapled ticket alone is not
 # enough for `spctl --type open` - Gatekeeper also wants a Developer ID signature on the DMG.
