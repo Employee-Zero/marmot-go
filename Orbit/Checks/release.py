@@ -46,5 +46,9 @@ if len(sys.argv) > 1:
         names = json.loads(subprocess.check_output(["plutil","-convert","json","-o","-",loc/"InfoPlist.strings"]))
         assert names["CFBundleName"] == names["CFBundleDisplayName"] == "Marmot Go"
     assert not any(p.suffix in {".safetensors",".gguf",".sqlite"} or p.name=="launcher.json" for p in c.rglob("*"))
+    for binary in [c/"MacOS"/"Marmot Go", c/"Helpers"/"omni", c/"Helpers"/"omni-pages"]:
+        data = binary.read_bytes()
+        for private_path in [Path.home(), Path.cwd()]:
+            assert (str(private_path) + "/").encode() not in data, f"Build path embedded in {binary.name}"
     subprocess.run(["codesign","--verify","--deep","--strict",app],check=True)
 print("PASS", v, "stable release selection, version and destination validation")

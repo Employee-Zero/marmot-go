@@ -22,6 +22,9 @@ helper=c/'Helpers/omni'
 pages=c/'Helpers/omni-pages'
 for source,dest in [('OrbitDesktop',exe),('omni',helper),('omni-pages',pages)]:
  shutil.copyfile('.build/release/'+source,dest); dest.chmod(0o755)
+# Strip linker debug notes, including absolute paths to object files, before signing.
+for executable in (exe, helper, pages):
+ sp.run(["xcrun","strip","-S",executable],check=True)
 info=plistlib.loads(P('App/Info.plist').read_bytes())
 old=plistlib.loads((src.parent/'Info.plist').read_bytes())
 if old.get('NSHumanReadableCopyright'):
