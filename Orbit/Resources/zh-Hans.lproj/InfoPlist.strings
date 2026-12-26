@@ -1,6 +1,6 @@
-"CFBundleName" = "土拨鼠";
-"CFBundleDisplayName" = "土拨鼠";
-"NSAppleEventsUsageDescription" = "土拨鼠可让 QuickTime Player 从匹配的时间开始播放。";
+"CFBundleName" = "Marmot Go";
+"CFBundleDisplayName" = "Marmot Go";
+"NSAppleEventsUsageDescription" = "Marmot Go 可让 QuickTime Player 从匹配的时间开始播放。";
 "NSPhotoLibraryUsageDescription" = "在本机按内容搜索照片和视频。";
 "NSLocalNetworkUsageDescription" = "查找并连接局域网中的 Mac。";
 "NSDesktopFolderUsageDescription" = "浏览和搜索桌面中选定的文件。";

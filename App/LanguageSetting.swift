@@ -38,7 +38,7 @@ struct LanguageSetting: View {
     }
 
     private var restartTitle: String {
-        promptInChinese ? "重新打开土拨鼠以切换语言" : "Reopen Marmot Go to change the language"
+        promptInChinese ? "重新打开 Marmot Go 以切换语言" : "Reopen Marmot Go to change the language"
     }
 
     private var restartMessage: String {
@@ -62,7 +62,7 @@ struct LanguageSetting: View {
             }
             if selected != InterfaceLanguage.atLaunch {
                 HStack {
-                    Text(failed ? (promptInChinese ? "请手动退出并重新打开土拨鼠。" : "Quit and reopen Marmot Go to apply the change.") : restartTitle)
+                    Text(failed ? (promptInChinese ? "请手动退出并重新打开 Marmot Go。" : "Quit and reopen Marmot Go to apply the change.") : restartTitle)
                         .foregroundStyle(.secondary)
                     Spacer()
                     if !failed {

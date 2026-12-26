@@ -738,9 +738,14 @@ private struct OmniCommands: Commands {
                 .disabled(!model.ocrMode)
         }
         CommandGroup(replacing: .help) {
-            Button(BrowserText.label("原项目 Omni 官网","Omni Project Website")) { NSWorkspace.shared.open(URL(string: "https://hanxiao.io/omni")!) }
+            Button("Marmot Go Project Home") { NSWorkspace.shared.open(Updater.projectURL) }
+            Button("Download Marmot Go Releases") { NSWorkspace.shared.open(Updater.releasesURL) }
             Button("Keyboard Shortcuts") { showShortcuts() }
                 .keyboardShortcut("/", modifiers: .command)
+            Divider()
+            Button(BrowserText.label("原项目 Omni · Han Xiao", "Original Project: Omni by Han Xiao")) {
+                NSWorkspace.shared.open(Updater.upstreamURL)
+            }
         }
     }
 

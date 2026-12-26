@@ -50,10 +50,21 @@ struct AboutView: View {
 
             Text("Marmot Go").font(.headline).padding(.top, 6)
             Text(BrowserText.label("版本 \(Self.version)", "Version \(Self.version)")).font(.subheadline).padding(.top, 2)
-            Link(BrowserText.label("基于 Han Xiao 的 Omni","Based on Omni by Han Xiao"), destination: URL(string: "https://hanxiao.io/omni/")!)
-                .font(.subheadline).padding(.top, 12)
+            Text("Launch apps and open websites from Quick Search. Customize the navigation toolbar.")
+                .font(.subheadline)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, 14)
+            HStack(spacing: 16) {
+                Link("Project Home", destination: Updater.projectURL)
+                Link("Download Releases", destination: Updater.releasesURL)
+            }
+            .font(.subheadline.weight(.medium))
+            .padding(.bottom, 14)
+            Divider()
+            Link(BrowserText.label("基于 Han Xiao 开发的 Omni", "Based on Omni by Han Xiao"), destination: Updater.upstreamURL)
+                .font(.caption).padding(.top, 12)
             if !Self.copyright.isEmpty {
-                Text(Self.copyright).font(.caption).foregroundStyle(.secondary).padding(.top, 12)
+                Text(verbatim: "Omni · \(Self.copyright)").font(.caption).foregroundStyle(.secondary).padding(.top, 3)
             }
         }
         .multilineTextAlignment(.center)

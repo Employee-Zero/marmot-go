@@ -2,9 +2,11 @@
 
 # Marmot Go — AI-Powered Alternative to Mac Finder & Spotlight
 
-Marmot Go (土拨鼠) is an independent customization of [Omni by Han Xiao](https://github.com/hanxiao/omni-macos), based on v0.24.3. The original [Apache 2.0 license](LICENSE) and [citation](CITATION.cff) are retained.
+Marmot Go is an independent customization of [Omni by Han Xiao](https://github.com/hanxiao/omni-macos), based on v0.24.3. The original [Apache 2.0 license](LICENSE) and [citation](CITATION.cff) are retained.
 
-GitHub repository name: `marmot-go`.
+Marmot Go adds app launching and website shortcuts to Quick Search and lets you customize the file browser’s navigation toolbar.
+
+[Project home](https://github.com/Employee-Zero/marmot-go) · [Releases](https://github.com/Employee-Zero/marmot-go/releases)
 
 ## Installation
 
