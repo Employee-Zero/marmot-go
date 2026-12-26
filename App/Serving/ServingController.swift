@@ -21,7 +21,7 @@ final class ServingController {
     /// What the toolbar and the tab show: off while a benchmark holds it.
     var isOn: Bool { enabled && !pausedForBenchmark }
     var scope: ServingScope = .local { didSet { persist(); restartIfServing() } }
-    var port: Int = 51234 { didSet { persist(); restartIfServing() } }
+    var port: Int = 51235 { didSet { persist(); restartIfServing() } }
     // The auth closure snapshots the token at start, so a running server MUST restart to apply a
     // change - otherwise "switch to LAN, then generate a token" leaves the listener unauthenticated
     // while the UI shows a token set.
@@ -40,7 +40,7 @@ final class ServingController {
 
     private(set) var state: State = .stopped
     private(set) var isRunning: Bool = false      // a server object is live (starting or running)
-    private(set) var boundAddress: String = ""    // e.g. "http://127.0.0.1:51234"; "" when stopped
+    private(set) var boundAddress: String = ""    // e.g. "http://127.0.0.1:51235"; "" when stopped
 
     // MARK: Private state
 
@@ -199,7 +199,7 @@ final class ServingController {
         guard ServingLogFile.isolatedDir == nil,
               let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
         else { return nil }
-        return support.appendingPathComponent("Omni/omni.sock").path
+        return support.appendingPathComponent("AI Finder & Spotlight/omni.sock").path
     }
 
     private func startSocket() {

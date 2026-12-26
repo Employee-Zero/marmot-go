@@ -45,3 +45,12 @@ Tools/ane/powerlog
 
 # Lean build products (Proofs/)
 Proofs/.lake/
+
+/OrbitBuild/
+/.orbit-build/
+*.o
+*.sqlite*
+launcher.json
+*.p12
+*.p8
+*.dmg

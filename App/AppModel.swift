@@ -136,6 +136,14 @@ struct HistoryItem: Codable, Sendable, Identifiable, Equatable {
     /// Nothing about replay changes: `displayText` still carries the full query (and `id` is
     /// derived from it, so identity and dedup are untouched), the stored filter fields still
     /// restore on click, and the row's tooltip still shows the whole thing.
+    var favoriteFolder: String? {
+        guard bookmarked, !isFile, let folder else { return nil }
+        let parsed = SearchQueryParser.parse(displayText)
+        guard parsed.semanticText.isEmpty, parsed.qualifiers.count == 1,
+              let scope = parsed.qualifiers.first, scope.key == "in", !scope.negated else { return nil }
+        return folder
+    }
+
     var displayLabel: String {
         if isFile { return (filePath! as NSString).lastPathComponent }
         let parsed = SearchQueryParser.parse(displayText)
@@ -413,6 +421,41 @@ final class AppModel {
     var phase: Phase = .loadingModel
     /// The semantic (embedding) query - the free-text remainder after `key:value` qualifiers are
     /// stripped out by `applyParsedQuery`. This is what actually gets embedded and searched.
+    // Editing and query contents have separate lifetimes. Keep the original
+    // directory even if the user changes scope and then replaces all text.
+    var browserSearchOpen = false {
+        didSet {
+            if !browserSearchOpen { searchSession = nil; scopeReady = false }
+        }
+    }
+    struct BrowserSearchSession {
+        let origin: URL?
+        let recents: Bool
+        let photos: PhotoLibrary.Source?
+        let linked: LinkedScope?
+    }
+    private(set) var searchSession: BrowserSearchSession?
+    var awaitingNextQuery: Bool {
+        browserSearchOpen && searchSession != nil && !ocrMode && !hasQuery && fileQuery == nil
+    }
+    func noteQueryEdit(_ text: String) {
+        guard !ocrMode, searchSession == nil, !text.isEmpty || !query.isEmpty else { return }
+        rememberSearchOrigin()
+    }
+    func rememberSearchOrigin() {
+        if searchSession == nil { searchSession = BrowserSearchSession(origin: liveDirectory ?? filterFolder, recents:filterRecents, photos:browsedPhotoSource, linked:linkedScope) }
+        browserSearchOpen = true
+    }
+    func exitBrowserSearch() {
+        let session = searchSession
+        browserSearchOpen = false
+        if !query.isEmpty { setSemanticText(""); search() }
+        guard let session else { return }
+        if session.recents { if !filterRecents { enterRecents() } }
+        else if let source = session.photos { if browsedPhotoSource?.key != source.key { enterPhotoSource(source) } }
+        else if let link = session.linked { if linkedScope != link { enterLinkedMac(link.peer,folder:link.folder) } }
+        else if session.origin?.path != filterFolder?.path || filterRecents { enterFolder(session.origin) }
+    }
     var query: String = "" { didSet { refreshSearchFlags() } }
     /// The literal search-box text (what the user typed, qualifiers and all). `.searchable` binds to
     /// this; `query` is derived from it. Programmatic changes here are reflected in the field but do
@@ -863,7 +906,7 @@ final class AppModel {
         /// on the roots, which `canIgnoreFolder` reads when the menu is built.
         var enclosingFolder: String?
         /// "Show in Finder", or where a selection that is no file on this Mac is shown.
-        var reveal = "Show in Finder"
+        var reveal = BrowserText.reveal
         /// What Command-Delete does to the selection: its files go to the Trash, and nothing else
         /// of it is touched; shots alone, which are no files, are deleted once confirmed; a Photos
         /// asset or a linked Mac's file, nothing.
@@ -872,7 +915,7 @@ final class AppModel {
         /// a change at the first search, the menu bar's body once more (ui.md, "Titles by selection").
         var removal = Removal.none
         var removalTitle: String {
-            removal == .delete ? "Delete\u{2026}" : (trashCount > 1 ? "Move \(trashCount) Items to Trash" : "Move to Trash")
+            removal == .delete ? BrowserText.label("删除…","Delete\u{2026}") : (trashCount > 1 ? BrowserText.label("将 \(trashCount) 个项目移到废纸篓","Move \(trashCount) Items to Trash") : BrowserText.label("移到废纸篓","Move to Trash"))
         }
     }
     private(set) var menuSelection = MenuSelection()
@@ -887,6 +930,23 @@ final class AppModel {
     func openSelected() { for p in selectedPathsOrdered { openResult(p) } }
     /// Reveal every selected result, all highlighted in one window (in Photos for an asset).
     func revealSelected() { PhotoActions.reveal(paths: selectedPathsOrdered) }
+
+    @ObservationIgnored var pendingReveal: [String] = []
+    func revealInOmni(_ paths: [String]) {
+        guard let first = paths.first, first.hasPrefix("/") else { return }
+        let parent = (first as NSString).deletingLastPathComponent
+        captureNavStop()
+        ocrMode = false
+        clearSearch()
+        enterFolder(URL(fileURLWithPath: parent, isDirectory: true))
+        pendingReveal = paths.filter { ($0 as NSString).deletingLastPathComponent == parent }
+        requestBrowserReload()
+        if let window = NSApp.windows.first(where: { $0.identifier?.rawValue.hasPrefix("main") == true }) {
+            if window.isMiniaturized { window.deminiaturize(nil) }
+            window.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+        } else { AppDelegate.showMainWindow() }
+    }
     func findSimilarSelected() { if let p = selection { searchBySimilar(to: p) } }
 
     /// Search by a result, whichever kind it is. A Photos asset has to be written out first - the
@@ -1142,7 +1202,9 @@ final class AppModel {
     /// box, and that box string is what a `NavEntry` carries - so back and forward walk folders
     /// without a second history. Selecting a folder used to only draw its embedding map, which
     /// left the search unscoped and told a reader nothing about the folder's contents.
-    func enterFolder(_ url: URL?) {
+    func enterFolder(_ url: URL?, asSearchScope: Bool = false) {
+        pendingReveal = []
+        if !hasQuery && !asSearchScope { browserSearchOpen = false }
         linkedScope = nil
         showsClipboardOff = false
         if showsScreenshotsOff { showsScreenshotsOff = false }
@@ -1243,7 +1305,7 @@ final class AppModel {
         }
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSTemporaryDirectory())
-        return support.appendingPathComponent("Omni/Clipboard", isDirectory: true)
+        return support.appendingPathComponent("AI Finder & Spotlight/Clipboard", isDirectory: true)
     }()
 
     @ObservationIgnored private lazy var clipboardHistory = ClipboardHistory(directory: Self.clipboardDirectory)
@@ -1432,13 +1494,13 @@ final class AppModel {
         }
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSTemporaryDirectory())
-        return support.appendingPathComponent("Omni/" + name, isDirectory: true)
+        return support.appendingPathComponent("AI Finder & Spotlight/" + name, isDirectory: true)
     }
 
     /// The pictures written for a drag out of the timeline. An isolated run's are its own: they are
     /// removed with their shots, and the temporary folder is the user's Omni's too.
-    nonisolated static let shotDragDirectory = isolatedByLaunchArgument ? ownFolder("omni-shots")
-        : FileManager.default.temporaryDirectory.appendingPathComponent("omni-shots", isDirectory: true)
+    nonisolated static let shotDragDirectory = isolatedByLaunchArgument ? ownFolder("orbit-shots")
+        : FileManager.default.temporaryDirectory.appendingPathComponent("orbit-shots", isDirectory: true)
 
     /// Every shot, as video. Omni's own data: never crawled.
     nonisolated static let screenHistoryDirectory = ownFolder("Screen History")
@@ -1508,7 +1570,7 @@ final class AppModel {
     private nonisolated static func storedExcludedApps() -> [String] {
         let defaults = UserDefaults.standard
         let stored = defaults.object(forKey: "omni.screenshots.excludedApps")
-        let own = Bundle.main.bundleIdentifier ?? "io.hanxiao.omni"
+        let own = Bundle.main.bundleIdentifier ?? "app.aifinderspotlight.mac"
         var list = (stored as? [String])
             ?? (stored as? String)?.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } ?? []
         if !defaults.bool(forKey: "omni.screenshots.excludedAppsHasOmni") {
@@ -1923,10 +1985,9 @@ final class AppModel {
         }.value
     }
 
-    /// The folder one level up from whatever is being browsed - Finder's Enclosing Folder. Nil at a
-    /// root, because going above an indexed root lands somewhere with nothing in it.
+    /// Keep network browsing inside the mounted volume.
     var enclosingFolder: URL? {
-        guard let folder = filterFolder, !roots.contains(folder) else { return nil }
+        guard let folder = filterFolder, folder.deletingLastPathComponent().path != "/Volumes" else { return nil }
         let parent = folder.deletingLastPathComponent()
         return parent.path == "/" || parent == folder ? nil : parent
     }
@@ -3842,6 +3903,25 @@ final class AppModel {
 
     /// Toolbar action: bookmark the current search, or remove the bookmark if it already is one.
     /// The single entry point into History when the mode is `.manual`; a quick "save this" otherwise.
+    func favoriteDrop(_ folders: [URL]) {
+        guard !folders.isEmpty else { return }
+        for folder in folders.reversed() { addFavorite(folder) }
+        let missing = RootScope.canonical(resolvedRoots(folders)).filter { rootCovering($0) == nil }
+        if !missing.isEmpty { addRoots(missing) }
+    }
+
+    func addFavorite(_ folder: URL) {
+        let path = folder.standardizedFileURL.path
+        guard !historyBookmarks.contains(where: { $0.favoriteFolder == path }) else { return }
+        let raw = SearchToken(key:"in", value:path, negated:false).queryText
+        if let i = searchHistory.firstIndex(where: { !$0.isFile && $0.displayText == raw }) {
+            touchHistory(at:i) { $0.bookmarked = true; $0.folder = path }
+        } else {
+            placeHistory(HistoryItem(query:"", bookmarked:true, lastUsed:Date(), folder:path, rawQuery:raw))
+        }
+        persistHistory()
+    }
+
     func toggleBookmarkCurrentSearch() {
         let ctx = currentSearchContext()
         if let fq = fileQuery {
@@ -3998,7 +4078,7 @@ final class AppModel {
     nonisolated static func historyFileURL() -> URL? {
         if let path = historyFileArgument { return URL(fileURLWithPath: path) }
         return try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-            .appendingPathComponent("Omni", isDirectory: true).appendingPathComponent("history.json")
+            .appendingPathComponent("AI Finder & Spotlight", isDirectory: true).appendingPathComponent("history.json")
     }
 
     /// `-omni.historyFile <path>`: a test's own history file, which an isolated run reads AND
@@ -4412,7 +4492,7 @@ final class AppModel {
             return URL(fileURLWithPath: dir).appendingPathComponent(".omniignore")
         }
         guard let base = try? fm.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-            .appendingPathComponent("Omni", isDirectory: true) else { return nil }
+            .appendingPathComponent("AI Finder & Spotlight", isDirectory: true) else { return nil }
         try? fm.createDirectory(at: base, withIntermediateDirectories: true)
         return base.appendingPathComponent(".omniignore")
     }
@@ -5217,31 +5297,54 @@ final class AppModel {
         // This is what makes each history item self-contained and kills cross-query filter leaks.)
         // Built in locals from the defaults and written once each, only where it changed: a reset
         // followed by a re-set wrote every filter twice per keystroke even when nothing moved.
+        let parsed = SearchQueryParser.parse(raw)
+        let fields = decodeFields(literalQuery ? SearchQueryParser.parse("") : parsed)
+        assign(\.activeQualifiers, literalQuery ? [] : parsed.qualifiers)
+        assign(\.rawQueryHasQualifiers, !parsed.qualifiers.isEmpty)
+        syncSearchTokens()
+        assign(\.filterKinds, fields.kinds); assign(\.filterExt, fields.ext); assign(\.filterFolders, fields.folders)
+        assign(\.filterExtExclude, fields.extExclude); assign(\.filterFoldersExclude, fields.foldersExclude)
+        assign(\.filterFolderNames, fields.names); assign(\.filterFolderNamesExclude, fields.namesExclude)
+        assign(\.filterFilename, fields.filename); assign(\.filterRecents, fields.recents)
+        assign(\.filterTags, fields.tags); assign(\.filterTagsExclude, fields.tagsExclude)
+        assign(\.dateRange, fields.date); assign(\.minScore, fields.score); assign(\.sortOrder, fields.sort)
+        assign(\.query, literalQuery ? raw : parsed.semanticText)
+    }
+
+    private struct QueryFields {
+        let text: String
+        let kinds: Set<FileKind>
+        let ext, filename, tags, tagsExclude, extExclude: String
+        let foldersExclude: [URL]
+        let names, namesExclude: [String]
+        let date: DateRange
+        let score: Double
+        let sort: SortOrder
+        let folders: [URL]
+        let recents: Bool
+        func filter(recentsLimit: Int) -> SearchFilter {
+            var f = SearchFilter()
+            f.kinds = Set(kinds.map { $0.rawValue })
+            f.folderPrefixes = folders.map(\.path)
+            f.recentsLimit = recents ? recentsLimit : nil
+            f.ext = ext.isEmpty ? nil : ext
+            f.excludeExts = extExclude.split(separator:",").map(String.init)
+            f.excludeFolders = foldersExclude.map(\.path)
+            f.folderNames = names
+            f.excludeFolderNames = namesExclude
+            f.filenameQuery = filename.isEmpty ? nil : filename
+            f.since = date.since
+            f.until = date.until
+            f.tagTerms = tags.split(separator:",").map(String.init)
+            f.tagExcludeTerms = tagsExclude.split(separator:",").map(String.init)
+            return f
+        }
+    }
+
+    private func decodeFields(_ parsed: ParsedQuery) -> QueryFields {
         var kinds: Set<FileKind> = [], ext = "", filename = "", tags = "", tagsExclude = ""
         var extExclude = "", foldersExclude: [URL] = [], names: [String] = [], namesExclude: [String] = []
         var date = DateRange.any, score = Self.defaultMinScore, sort = SortOrder.relevance
-        func commitFilters(folders: [URL], recents: Bool) {
-            assign(\.filterKinds, kinds); assign(\.filterExt, ext); assign(\.filterFolders, folders)
-            assign(\.filterExtExclude, extExclude); assign(\.filterFoldersExclude, foldersExclude)
-            assign(\.filterFolderNames, names); assign(\.filterFolderNamesExclude, namesExclude)
-            assign(\.filterFilename, filename); assign(\.filterRecents, recents)
-            assign(\.filterTags, tags); assign(\.filterTagsExclude, tagsExclude)
-            assign(\.dateRange, date); assign(\.minScore, score); assign(\.sortOrder, sort)
-        }
-
-        // Literal mode: embed the whole string verbatim, no qualifiers, no filters.
-        guard !literalQuery else {
-            commitFilters(folders: [], recents: false)
-            assign(\.activeQualifiers, [])
-            assign(\.rawQueryHasQualifiers, !SearchQueryParser.parse(raw).qualifiers.isEmpty)
-            syncSearchTokens()
-            assign(\.query, raw)
-            return
-        }
-        let parsed = SearchQueryParser.parse(raw)
-        assign(\.activeQualifiers, parsed.qualifiers)
-        assign(\.rawQueryHasQualifiers, !parsed.qualifiers.isEmpty)
-        syncSearchTokens()
         var includeKinds: Set<FileKind> = []
         var excludeKinds: Set<FileKind> = []
         var sawType = false
@@ -5310,9 +5413,169 @@ final class AppModel {
             if !includeKinds.isEmpty { kinds = includeKinds.subtracting(excludeKinds) }
             else if !excludeKinds.isEmpty { kinds = Set(FileKind.allCases).subtracting(excludeKinds) }  // -type:x = all but x
         }
-        commitFilters(folders: folders, recents: recents)
-        assign(\.query, parsed.semanticText)
+        return QueryFields(text:parsed.semanticText, kinds:kinds, ext:ext, filename:filename, tags:tags,
+                           tagsExclude:tagsExclude, extExclude:extExclude, foldersExclude:foldersExclude,
+                           names:names, namesExclude:namesExclude, date:date, score:score, sort:sort,
+                           folders:folders, recents:recents)
     }
+
+    // Share the resolved text vector, never send a directory suggestion query to peers.
+    // Count unique files in Omni's ranked local results, not passages or the whole disk.
+    var scopeMatches: [String:Int] = [:]
+    var scopeReady = false
+    var directoryMatchRequest: [String] {
+        guard browserSearchOpen, !ocrMode, fileQuery == nil else { return [] }
+        return [query,resultsToken,resolvedQuery,String(searching),String(minScore),String(showWeakMatches),String(searchToken)]
+    }
+    var searchHome: URL? { if let s = searchSession { return s.origin }; return filterFolder }
+    var scopeLocations: [URL] {
+        var seen = Set<String>()
+        let pins = historyBookmarks.compactMap(\.favoriteFolder).map { URL(fileURLWithPath:$0,isDirectory:true) }
+        return ([searchHome,filterFolder].compactMap { $0 } + pins + roots).filter { seen.insert($0.path).inserted }
+    }
+    var recommendedScopes: [URL] {
+        guard scopeReady else { return [] }
+        let origin = searchHome?.path
+        let ranked = scopeLocations.filter { url in
+            url.path != origin && !(origin?.hasPrefix(url.path + "/") ?? false)
+              && (scopeMatches[url.path] ?? 0) > 0
+        }.sorted {
+            let a = scopeMatches[$0.path] ?? 0, b = scopeMatches[$1.path] ?? 0
+            return a == b ? $0.path.count > $1.path.count : a > b
+        }
+        var selected = [URL]()
+        for url in ranked {
+            if selected.contains(where: { url.path.hasPrefix($0.path + "/") || $0.path.hasPrefix(url.path + "/") }) { continue }
+            selected.append(url)
+            if selected.count == 2 { break }
+        }
+        return selected
+    }
+    func updateScopeMatches() async {
+        scopeReady = false
+        let q = query.trimmingCharacters(in:.whitespacesAndNewlines)
+        guard browserSearchOpen, !q.isEmpty, fileQuery == nil, !ocrMode, !searching,
+              linkedScope == nil, browsedPhotoSource == nil, !filterRecents,
+              resolvedQuery == q, let store, let vector = lastQueryVector else { return }
+        let token = searchToken
+        try? await Task.sleep(for:.milliseconds(180))
+        guard !Task.isCancelled, token == searchToken else { return }
+        var base = currentFilter()
+        let scoped = !base.folderPrefixes.isEmpty || !base.folderNames.isEmpty
+        base.folderPrefixes = []
+        base.folderNames = []
+        let filter = base, existing = localHits, floor = minScore, weak = showWeakMatches
+        let folders = scopeLocations.map(\.path)
+        let worker = Task.detached(priority:.utility) { () -> [String:Int] in
+            guard !Task.isCancelled else { return [:] }
+            let candidates = scoped ? store.search(vector,filter:filter,topK:Self.searchTopK,textQuery:q) : existing
+            let hits = candidates.filter { Double($0.score) / $0.lift >= VectorStore.relevanceFloor($0,base:floor) }
+            let folded = weak ? Array(repeating:false,count:hits.count) : VectorStore.weakFold(hits)
+            let paths = Set(zip(hits,folded).compactMap { $1 ? nil : $0.path })
+            var counts = ["":paths.count]
+            for path in folders {
+                guard !Task.isCancelled else { return [:] }
+                let prefix = path == "/" ? "/" : path + "/"
+                counts[path] = paths.lazy.filter { $0.hasPrefix(prefix) }.count
+            }
+            return counts
+        }
+        let counts = await withTaskCancellationHandler { await worker.value } onCancel: { worker.cancel() }
+        guard !Task.isCancelled, token == searchToken, browserSearchOpen, self.store === store,
+              query.trimmingCharacters(in:.whitespacesAndNewlines) == q else { return }
+        scopeMatches = counts
+        scopeReady = true
+    }
+    func scopeIndexCounts() async -> [String:Int] {
+        guard let store else { return [:] }
+        let folders = scopeLocations.map(\.path)
+        return await Task.detached(priority:.utility) {
+            let stats = store.indexSummary(folders:folders)
+            var counts = stats.folderCounts
+            counts[""] = stats.fileCount
+            return counts
+        }.value
+    }
+    func changeSearchScope(_ url: URL?) {
+        rememberSearchOrigin()
+        enterFolder(url,asSearchScope:true)
+    }
+    func closeFromBlankSpace() {
+        guard usesCenteredSearch, browserSearchOpen, fileQuery == nil,
+              (NSApp.keyWindow?.firstResponder as? NSTextView)?.hasMarkedText() != true else { return }
+        exitBrowserSearch()
+    }
+
+    // A palette query is a read-only client of the same index. It never starts
+    // a window search or changes its query, navigation, selection or OCR mode.
+    func paletteResults(_ raw: String, publish: @escaping @MainActor ([SearchHit]) -> Void) async {
+        guard phase == .ready, let engine, let store, !Task.isCancelled else { return }
+        let decoded = decodeFields(SearchQueryParser.parse(raw))
+        let q = decoded.text
+        let filter = decoded.filter(recentsLimit: recentsLimit)
+        guard !q.isEmpty || !filter.tagTerms.isEmpty || !filter.tagExcludeTerms.isEmpty else { return }
+        let peers = q.isEmpty || !filter.folderPrefixes.isEmpty || !filter.folderNames.isEmpty || decoded.recents
+            ? [] : link.searchable().map(\.id)
+        let score = decoded.score, order = decoded.sort
+        engine.noteInteractive()
+        defer { engine.indexingIdle() }
+        await withTaskGroup(of: (String,[SearchHit]).self) { group in
+            group.addTask(priority: .userInitiated) {
+                guard !Task.isCancelled else { return ("",[]) }
+                if q.isEmpty { return ("",store.listMatching(filter:filter, topK:Self.searchTopK)) }
+                let vec = engine.cachedQueryVector(q) ?? engine.embedQuery(q)
+                guard !Task.isCancelled else { return ("",[]) }
+                return ("",store.search(vec,filter:filter,topK:Self.searchTopK,textQuery:q))
+            }
+            for peer in peers {
+                let req = LinkWire.SearchRequest(query:q, vector:nil, filter:LinkWire.Filter(filter,folders:nil),
+                                                  topK:Self.searchTopK,clipboard:true)
+                let timeout = Self.remoteSearchTimeout
+                group.addTask { [link] in
+                    guard !Task.isCancelled else { return (peer,[]) }
+                    let hits = try? await link.search(req,peer:peer,timeout:timeout)
+                    return (peer,hits?.filter { !filter.rejectsByExtension($0.path) } ?? [])
+                }
+            }
+            var answers = [String:[SearchHit]]()
+            for await (peer,hits) in group {
+                guard !Task.isCancelled, self.store === store, self.engine === engine else { group.cancelAll(); return }
+                let above = hits.filter { Double($0.score) / $0.lift >= VectorStore.relevanceFloor($0,base:score) }
+                answers[peer] = zip(above,VectorStore.weakFold(above)).compactMap { $1 ? nil : $0 }
+                var combined = answers[""] ?? []
+                for id in peers {
+                    if link.mixable[id] == true { combined += answers[id] ?? [] }
+                }
+                if combined.count > (answers[""]?.count ?? 0) { combined.sort { $0.score > $1.score } }
+                for id in peers where link.mixable[id] != true { combined += answers[id] ?? [] }
+                switch order {
+                case .relevance: break
+                case .name: combined.sort { ($0.path as NSString).lastPathComponent.localizedStandardCompare(($1.path as NSString).lastPathComponent) == .orderedAscending }
+                case .folder: combined.sort { ($0.path as NSString).deletingLastPathComponent.localizedStandardCompare(($1.path as NSString).deletingLastPathComponent) == .orderedAscending }
+                case .kind: combined.sort { $0.fileKind.localizedStandardCompare($1.fileKind) == .orderedAscending }
+                case .dateModified: combined.sort { $0.modified > $1.modified }
+                }
+                publish(Array(combined.prefix(150)))
+            }
+        }
+    }
+
+    func acceptPaletteSearch(_ raw: String, selecting path: String?) {
+        guard phase == .ready, !raw.isEmpty else { return }
+        captureNavStop()
+        ocrMode = false
+        browserSearchOpen = false
+        linkedScope = nil
+        browsedPhotoSource = nil
+        literalQuery = false
+        searchByText(raw)
+        browserSearchOpen = true
+        if let path {
+            if searching { paletteSelection = (searchToken,path) }
+            else if results.contains(where: { $0.path == path }) { selectSingle(path) }
+        }
+    }
+    @ObservationIgnored private var paletteSelection: (token:Int, path:String)?
 
     /// Reset every filter dimension to its default (caller holds the applyingParsedQuery guard).
     private func resetAllFilters() {
@@ -5863,7 +6126,7 @@ final class AppModel {
                                                       appropriateFor: nil, create: true)
         else { return }
         ocrFolderWatch = Self.makeFolderWatch(
-            base.appendingPathComponent("Omni", isDirectory: true).path) {
+            base.appendingPathComponent("AI Finder & Spotlight", isDirectory: true).path) {
                 Task { @MainActor in AppModel.shared?.modelFolderChanged() }
             }
     }
@@ -6564,7 +6827,7 @@ final class AppModel {
             return dir.appendingPathComponent("index.sqlite")
         }
         let base = try fm.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-            .appendingPathComponent("Omni", isDirectory: true)
+            .appendingPathComponent("AI Finder & Spotlight", isDirectory: true)
         try fm.createDirectory(at: base, withIntermediateDirectories: true)
         return base.appendingPathComponent("index.sqlite")
     }
@@ -6751,7 +7014,7 @@ final class AppModel {
     ///
     /// `-omni.dbDir` means the caller brought its own index, and `-omni.roots` seeds the folders
     /// from the ARGUMENT domain - which is read-only and never written back. Persisting was not:
-    /// recomputeRoots saved those scratch paths straight into the real `io.hanxiao.omni` domain and
+    /// recomputeRoots saved those scratch paths straight into the real `app.aifinderspotlight.mac` domain and
     /// overwrote the real folder list. The same shape as the search-history leak, one key later,
     /// and the same fix: an isolated session reads settings and writes none.
     ///
@@ -7139,7 +7402,7 @@ final class AppModel {
     /// notification takes its place. The response is deliberately the SAME as a folder catch-up:
     /// re-enumerate the sources, which is incremental (unchanged assets are skipped on mtime) and
     /// sweeps rows for assets that are gone.
-    static let photoLog = Logger(subsystem: "io.hanxiao.omni", category: "photos")
+    static let photoLog = Logger(subsystem: "app.aifinderspotlight.mac", category: "photos")
 
     private func startPhotoLibraryObserver() {
         guard photoObserver == nil, PhotoLibrary.isAuthorized, !photoSources.isEmpty else { return }
@@ -7623,7 +7886,7 @@ final class AppModel {
         if !stranded.isEmpty { dropFolders(stranded, store: store, oweFirst: true) {} }
     }
 
-    nonisolated static let rootLog = Logger(subsystem: "io.hanxiao.omni", category: "roots")
+    nonisolated static let rootLog = Logger(subsystem: "app.aifinderspotlight.mac", category: "roots")
 
     nonisolated static func isInTrash(_ path: String) -> Bool {
         path.contains("/.Trash/") || path.hasSuffix("/.Trash") || path.contains("/.Trashes/")
@@ -7989,7 +8252,7 @@ final class AppModel {
     private static var queryImagesDir: URL? {
         guard let base = try? FileManager.default.url(
             for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true) else { return nil }
-        let dir = base.appendingPathComponent("Omni/query-images", isDirectory: true)
+        let dir = base.appendingPathComponent("AI Finder & Spotlight/query-images", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }
@@ -7999,7 +8262,7 @@ final class AppModel {
     static func isQueryImage(_ url: URL) -> Bool {
         guard let base = try? FileManager.default.url(
             for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: false) else { return false }
-        return url.path.hasPrefix(base.appendingPathComponent("Omni/query-images").path + "/")
+        return url.path.hasPrefix(base.appendingPathComponent("AI Finder & Spotlight/query-images").path + "/")
     }
 
     private static func sha256Hex(_ data: Data) -> String {
@@ -8322,6 +8585,12 @@ final class AppModel {
         // search: drop any stale nav-pending (the navigated search was cancelled before it settled) and
         // record a stop, which branches the forward trail. Matching on searchToken (not a bare flag) is
         // what makes a new search started mid-navigation behave correctly instead of corrupting the trail.
+        if let pending = paletteSelection {
+            if pending.token == searchToken, results.contains(where: { $0.path == pending.path }) {
+                selectSingle(pending.path)
+            }
+            if pending.token != searchToken || selection == pending.path || remoteInFlight.isEmpty { paletteSelection = nil }
+        }
         if let nt = navApplyingToken, nt == searchToken {
             // `results`, not `hits`, for the same reason as above, and so this copy of the rule
             // agrees with the one in applyNavEntry: restoring a stop whose remembered file scores
@@ -8618,7 +8887,9 @@ final class AppModel {
             out.append(model)
         }
         if let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
+            out.append(support.appendingPathComponent("AI Finder & Spotlight").path)
             out.append(support.appendingPathComponent("Omni").path)
+            out.append(support.appendingPathComponent("OmniLocal").path)
         }
         return out
     }

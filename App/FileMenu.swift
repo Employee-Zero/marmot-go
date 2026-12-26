@@ -132,13 +132,13 @@ struct FileMenuItems<Passages: View>: View {
         Button {
             if picture != nil { onFile { NSWorkspace.shared.openAsync($0) } } else { model.selectSingle(path); model.openResult(path) }
         } label: {
-            Label("Open", systemImage: "arrow.up.forward.app")
+            Label(BrowserText.label("打开","Open"), systemImage: "arrow.up.forward.app")
         }
         .keyboardShortcut("o", modifiers: .command)
         Button {
             if picture != nil { onFile { model.showPreview($0) } } else { model.selectSingle(path); model.showPreview(path: path) }
         } label: {
-            Label("Quick Look", systemImage: "eye")
+            Label(BrowserText.label("快速查看","Quick Look"), systemImage: "eye")
         }
         .keyboardShortcut("y", modifiers: .command)
         // Only for something transcription can take - a PDF or an image. On anything else the item
@@ -155,11 +155,11 @@ struct FileMenuItems<Passages: View>: View {
         if CloudStatus.isICloud(path), !remote {
             if FileExtractor.isDataless(path) {
                 Button { CloudStatus.download(path) } label: {
-                    Label("Download Now", systemImage: "icloud.and.arrow.down")
+                    Label(BrowserText.label("立即下载","Download Now"), systemImage: "icloud.and.arrow.down")
                 }
             } else {
                 Button { CloudStatus.removeDownload(path) } label: {
-                    Label("Remove Download", systemImage: "xmark.icloud")
+                    Label(BrowserText.label("移除下载","Remove Download"), systemImage: "xmark.icloud")
                 }
             }
         }
@@ -169,24 +169,24 @@ struct FileMenuItems<Passages: View>: View {
         Button {
             if let picture, path.isEmpty { if let file = picture.file() { model.searchByPicture(file) } } else { model.searchBySimilar(to: path) }
         } label: {
-            Label("Find Similar", systemImage: "sparkle.magnifyingglass")
+            Label(BrowserText.label("查找相似文件","Find Similar"), systemImage: "sparkle.magnifyingglass")
         }
         .keyboardShortcut("f", modifiers: [.command, .option])
         // (Re)generate this file's content tags - explicit request, HQ quality.
         if model.canGenerateTags, taggableKinds.contains(kind), !remote, !path.isEmpty {
             Button { model.selectSingle(path); model.requestTags([path]) } label: {
-                Label("Generate Tags", systemImage: "tag")
+                Label(BrowserText.label("生成标签","Generate Tags"), systemImage: "tag")
             }
         }
         Divider()
-        if let picture { Button { picture.copy() } label: { Label("Copy", systemImage: "doc.on.doc") }.keyboardShortcut("c", modifiers: .command) }
+        if let picture { Button { picture.copy() } label: { Label(BrowserText.label("拷贝","Copy"), systemImage: "doc.on.doc") }.keyboardShortcut("c", modifiers: .command) }
         if LinkedPlaces.of(path)?.kind == "clipboard" {
-            Button { model.selectSingle(path); model.copyRemoteClip(path) } label: { Label("Copy", systemImage: "doc.on.doc") }
+            Button { model.selectSingle(path); model.copyRemoteClip(path) } label: { Label(BrowserText.label("拷贝","Copy"), systemImage: "doc.on.doc") }
         }
         // A linked Mac's file has no folder on this Mac to show, and no path here to copy.
         if picture != nil {
             if !path.isEmpty {
-                Button { OmniPasteboard.copy(ScreenShots.served(path)) } label: { Label("Copy Path", systemImage: "link") }
+                Button { OmniPasteboard.copy(ScreenShots.served(path)) } label: { Label(BrowserText.label("复制路径","Copy Path"), systemImage: "link") }
             }
         } else if !remote {
             Button { model.selectSingle(path); PhotoActions.reveal(path) } label: {
@@ -195,7 +195,7 @@ struct FileMenuItems<Passages: View>: View {
             .keyboardShortcut("r", modifiers: [.command, .shift])
             Button {
                 OmniPasteboard.copy(ScreenShots.served(path))
-            } label: { Label("Copy Path", systemImage: "doc.on.doc") }
+            } label: { Label(BrowserText.label("复制路径","Copy Path"), systemImage: "doc.on.doc") }
             // Opt-Cmd-C, matching the File menu, because that is the chord that actually fires. A
             // chord declared inside a context menu never fires on macOS, so this label is decoration -
             // and it read "Cmd-C", which IS bound, to Edit > Copy, and does something else entirely.
@@ -204,18 +204,18 @@ struct FileMenuItems<Passages: View>: View {
         // Native macOS share picker - the same system sheet Finder's Share opens. A Photos asset
         // has no file to share until it is exported, and a linked Mac's file until it is fetched.
         if picture != nil {
-            Button { onFile { url in share(url) } } label: { Label("Share\u{2026}", systemImage: "square.and.arrow.up") }
+            Button { onFile { url in share(url) } } label: { Label(BrowserText.label("共享…","Share\u{2026}"), systemImage: "square.and.arrow.up") }
         } else if ResultPath.isVirtual(path) {
-            Button { sharePhoto(path) } label: { Label("Share\u{2026}", systemImage: "square.and.arrow.up") }
+            Button { sharePhoto(path) } label: { Label(BrowserText.label("共享…","Share\u{2026}"), systemImage: "square.and.arrow.up") }
         } else {
             ShareLink(item: URL(fileURLWithPath: path, isDirectory: false)) {
-                Label("Share\u{2026}", systemImage: "square.and.arrow.up")
+                Label(BrowserText.label("共享…","Share\u{2026}"), systemImage: "square.and.arrow.up")
             }
         }
         if showsSelectAll {
             Divider()
             Button { model.selectAllResults() } label: {
-                Label("Select All", systemImage: "checkmark.circle")
+                Label(BrowserText.label("全选","Select All"), systemImage: "checkmark.circle")
             }
             .keyboardShortcut("a", modifiers: .command)
         }
@@ -232,18 +232,18 @@ struct FileMenuItems<Passages: View>: View {
         }
         if ignorable {
             Button { model.ignoreEnclosingFolder(ofPath: path) } label: {
-                Label("Ignore Folder \u{201C}\(enclosingName)\u{201D}", systemImage: "eye.slash")
+                Label(BrowserText.label("忽略文件夹“\(enclosingName)”","Ignore Folder \u{201C}\(enclosingName)\u{201D}"), systemImage: "eye.slash")
             }
         }
         if trashable {
             Button(role: .destructive) { model.moveToTrash([path]) } label: {
-                Label("Move to Trash", systemImage: "trash")
+                Label(BrowserText.label("移到废纸篓","Move to Trash"), systemImage: "trash")
             }
             .keyboardShortcut(.delete, modifiers: .command)
         }
         if shot {
             Button(role: .destructive) { model.deleteScreenshots(atPaths: [path]) } label: {
-                Label("Delete\u{2026}", systemImage: "trash")
+                Label(BrowserText.label("删除…","Delete\u{2026}"), systemImage: "trash")
             }
             .keyboardShortcut(.delete, modifiers: .command)
         }
@@ -340,7 +340,7 @@ enum Transcribe {
 
     /// Finder's wording for a command over a multi-selection ("Move 3 Items to Trash").
     static func title(_ count: Int) -> String {
-        count > 1 ? "Transcribe \(count) Items" : "Transcribe"
+        count > 1 ? BrowserText.label("识别 \(count) 个项目的文字","Transcribe \(count) Items") : BrowserText.label("识别文字","Transcribe")
     }
 }
 
@@ -356,15 +356,33 @@ enum Transcribe {
 /// folder" uses it - which is the whole difference between that item and plain "Open".
 @MainActor
 enum SearchFieldFocus {
+    static let request = Notification.Name("Omni.centeredSearch.focus")
+    static func retainAfterClear() {
+        if AppModel.shared?.usesCenteredSearch == true { return }
+        guard let window = NSApp.keyWindow, window.identifier?.rawValue.hasPrefix("main") == true else { return }
+        DispatchQueue.main.async { [weak window] in
+            guard let window, window.isKeyWindow, window.attachedSheet == nil,
+                  AppModel.shared?.awaitingNextQuery == true,
+                  let item = window.toolbar?.items.compactMap({ $0 as? NSSearchToolbarItem }).first,
+                  item.searchField.currentEditor() == nil, !(window.firstResponder is NSText) else { return }
+            item.beginSearchInteraction()
+        }
+    }
     static func focus(attemptsLeft: Int = 12) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + (attemptsLeft == 12 ? 0.4 : 0.15)) {
+        if let model = AppModel.shared, model.usesCenteredSearch {
+            model.browserSearchOpen = true
+            NotificationCenter.default.post(name: request, object: nil)
+            return
+        }
+        if attemptsLeft == 12 { AppModel.shared?.browserSearchOpen = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
             guard let window = NSApp.windows.first(where: { $0.isVisible && $0.toolbar != nil }),
                   let item = window.toolbar?.items.compactMap({ $0 as? NSSearchToolbarItem }).first
             else {
                 if attemptsLeft > 1 { focus(attemptsLeft: attemptsLeft - 1) }
                 return
             }
-            window.makeFirstResponder(item.searchField)
+            item.beginSearchInteraction()
         }
     }
 }
@@ -385,13 +403,13 @@ struct FolderMenuItems: View {
 
     var body: some View {
         Button { model.enterFolder(url) } label: {
-            Label("Open", systemImage: "arrow.up.forward.app")
+            Label(BrowserText.label("打开","Open"), systemImage: "arrow.up.forward.app")
         }
         // Same destination, different intent, and the focus is the difference: Open leaves you
         // looking at the listing, this one leaves you ready to type a query against it. Without
         // that the two items were literally the same call under two labels.
         Button { model.enterFolder(url); SearchFieldFocus.focus() } label: {
-            Label("Search in This Folder", systemImage: "magnifyingglass")
+            Label(BrowserText.label("在此文件夹中搜索","Search in This Folder"), systemImage: "magnifyingglass")
         }
         // ADD, not replace - issue #18. With one indexed root you could scope a search to that
         // root or to a single folder under it, never to two siblings, because adding the children
@@ -399,18 +417,18 @@ struct FolderMenuItems: View {
         // covers this folder, where it would do nothing.
         if model.canAddFolderToScope(url) {
             Button { model.addFolderToScope(url); SearchFieldFocus.focus() } label: {
-                Label("Add to Search Scope", systemImage: "plus.magnifyingglass")
+                Label(BrowserText.label("添加到搜索范围","Add to Search Scope"), systemImage: "plus.magnifyingglass")
             }
         }
-        Button { model.showMap(of: url) } label: { Label("Show Map", systemImage: "map") }
+        Button { model.showMap(of: url) } label: { Label(BrowserText.label("显示分布图","Show Map"), systemImage: "map") }
         Divider()
-        Button { NSWorkspace.shared.revealAsync(url) } label: {
-            Label("Show in Finder", systemImage: "folder")
+        Button { model.revealInOmni([url.path]) } label: {
+            Label(BrowserText.reveal, systemImage: "folder")
         }
         Button {
             OmniPasteboard.copy(url.path)
-        } label: { Label("Copy Path", systemImage: "doc.on.doc") }
-        ShareLink(item: url) { Label("Share\u{2026}", systemImage: "square.and.arrow.up") }
+        } label: { Label(BrowserText.label("复制路径","Copy Path"), systemImage: "doc.on.doc") }
+        ShareLink(item: url) { Label(BrowserText.label("共享…","Share\u{2026}"), systemImage: "square.and.arrow.up") }
         // PAUSE IS ROOT-SCOPED IN THE ENGINE. `pausedRoots` is consulted when roots are collected
         // into a pass; nothing tests a crawled path against it, so pausing a subfolder would set a
         // flag that changes nothing. Shown where it works, omitted where it would be a lie.
@@ -418,11 +436,11 @@ struct FolderMenuItems: View {
             Divider()
             if model.isFolderPaused(url) {
                 Button { model.setFolderPaused(url, false) } label: {
-                    Label("Resume Indexing", systemImage: "play.circle")
+                    Label(BrowserText.label("继续索引","Resume Indexing"), systemImage: "play.circle")
                 }
             } else {
                 Button { model.setFolderPaused(url, true) } label: {
-                    Label("Pause Indexing", systemImage: "pause.circle")
+                    Label(BrowserText.label("暂停索引","Pause Indexing"), systemImage: "pause.circle")
                 }
             }
         }
@@ -435,7 +453,7 @@ struct FolderMenuItems: View {
             Button(role: .destructive) {
                 willRemove()
                 if isRoot { model.removeRoot(url) } else { model.ignoreFolder(url) }
-            } label: { Label("Remove from Omni", systemImage: "trash") }
+            } label: { Label(BrowserText.label("从索引移除","Remove from Index"), systemImage: "trash") }
         }
     }
 

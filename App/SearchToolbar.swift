@@ -16,12 +16,30 @@ struct SearchToolbar: ViewModifier {
     @Binding var columns: NavigationSplitViewVisibility
     /// What the detail pane is browsing, decided by `ContentView` (a query always wins).
     let browse: BrowseMode
+    let onEdit: (String) -> Void
+    let suggest: (String) -> [ContentView.Suggestion]
+    @State private var paneWidth: CGFloat = 490
 
     enum BrowseMode: Equatable { case none, recents, clipboardOff, screenshots, photos, folder }
     private var showsBrowser: Bool { browse == .recents || browse == .photos || browse == .folder }
 
     func body(content: Content) -> some View {
-        content.toolbar { toolbar }
+        content
+            .onGeometryChange(for: CGFloat.self) { $0.size.width.rounded(.down) } action: { width in
+                if width > 0 { paneWidth = width }
+            }
+            .toolbar {
+                if #available(macOS 26.0, *), model.usesCenteredSearch {
+                    ToolbarItem(id: "omni.smartNavigation", placement: .navigation) {
+                        SmartNavigation(browse: browse, onEdit: onEdit, suggest: suggest)
+                            .padding(.leading, model.sidebarShown ? 9 : 0)
+                            .frame(width: max(250, paneWidth - (model.sidebarShown ? 17 : 118)), height: 40)
+                    }
+                    .sharedBackgroundVisibility(.hidden)
+                } else {
+                    toolbar
+                }
+            }
     }
 
     // MARK: - Toolbar
@@ -30,27 +48,6 @@ struct SearchToolbar: ViewModifier {
     // Liquid Glass pill; on earlier macOS keep it leading so the existing toolbar layout is untouched.
     private var filterPlacement: ToolbarItemPlacement {
         if #available(macOS 26.0, *) { return .primaryAction } else { return .automatic }
-    }
-
-    /// A TITLED `Label`, not a bare `Image`, and that is load-bearing rather than cosmetic. On
-    /// Sequoia a toolbar item whose label carries no title gets no intrinsic size and the item
-    /// collapses: dumped from a live macOS 15 toolbar, this button and its three neighbours each
-    /// measured 10x10 while `search.open` and `search.share` beside them - built with
-    /// `Label(title, systemImage:)` - measured 33x28 and 29x28. macOS 26 sizes either form, which
-    /// is why it looked fine here. The toolbar renders the icon alone on both, so nothing changes
-    /// visually; the title is what AppKit sizes from, and it is also what the overflow menu and
-    /// VoiceOver read.
-    private var sidebarToggleButton: some View {
-        Button {
-            withAnimation(.easeOut(duration: 0.2)) {
-                columns = columns == .detailOnly ? .all : .detailOnly
-            }
-        } label: {
-            Label(columns == .detailOnly ? "Show Sidebar" : "Hide Sidebar", systemImage: "sidebar.leading")
-        }
-        .help("Hide or show the sidebar")
-        .accessibilityLabel("Hide or show the sidebar")
-        .accessibilityIdentifier("sidebar.toggle")
     }
 
     /// Search by a file, and share what is selected - the same pair, in the same order, that OCR
@@ -80,58 +77,7 @@ struct SearchToolbar: ViewModifier {
         ToolbarItem(id: "search.share", placement: trailingPlacement) { ShareItem() }
     }
 
-    /// The four leading controls, emitted at whatever placement the running system actually
-    /// renders. See the note at the call site for why Sequoia cannot have `.navigation`.
-    ///
-    /// OCR mode sits next to the sidebar toggle because it switches what the content area IS - the
-    /// same class of thing as showing or hiding the sidebar - rather than acting on results; in the
-    /// trailing cluster it drifted with the search field's width. It is deliberately NOT gated on
-    /// `phase == .ready`: transcription reads a dropped file and writes Markdown, touching neither
-    /// the vector index nor the embedding model, so gating it on the index would strand the feature
-    /// exactly when it is most useful - while a large index loads.
-    ///
-    /// Serving is here for the same reason: a global mode of the app, on until turned off, rather
-    /// than an action on whatever is on screen. Same switch as Settings > Serving, never a second
-    /// source of truth.
-    @ToolbarContentBuilder
-    private func leadingModeItems(_ placement: ToolbarItemPlacement) -> some ToolbarContent {
-        ToolbarItem(id: "sidebar.mode", placement: placement) { sidebarToggleButton }
-        ToolbarItem(id: "ocr.mode", placement: placement) { OCRModeItem() }
-        ToolbarItem(id: "serve.mode", placement: placement) { ServeItem() }
-    }
-
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        // No explicit sidebar toggle: Sequoia's system toggle (next to the traffic lights, like
-        // Finder) lives and dies with the split-view TRACKING SEPARATOR item, which this app keeps
-        // (transparent - see the tuner). Hiding the title does NOT collapse it; only removing the
-        // separator item does. An explicit button here therefore always duplicates the system one.
-        // Finder-style back/forward at the leading edge of the content toolbar. The window's title TEXT
-        // is hidden (WindowTitleHider), so the chevrons own the leading edge with no "Omni" label. The
-        // toolbar ITEM is unconditional and wraps the chevrons in an always-present HStack: a directly
-        // conditional .navigation item reorders unpredictably, whereas the always-present HStack holds a
-        // stable leading slot and the conditional chevrons inside it just appear/vanish. Progressive
-        // disclosure: the chevrons show only once there's somewhere to go, so the idle state is empty
-        // here. Cmd-[ / Cmd-] match Finder and Safari; each chevron disables independently at the end of
-        // its trail. Grouped so on Tahoe they share one Liquid Glass pill.
-        // OCR mode sits next to the sidebar toggle, at the leading edge. It switches what the
-        // content area IS - the same class of thing as showing or hiding the sidebar - rather
-        // than acting on results, and in the trailing cluster it drifted with the search field's
-        // width and stranded itself mid-toolbar whenever the sidebar was collapsed.
-        //
-        // Deliberately NOT gated on `phase == .ready`: transcription reads a dropped file and
-        // writes Markdown, and touches neither the vector index nor the embedding model. Gating
-        // it on the index would strand the feature exactly when it is most useful - while a large
-        // index loads, or when another copy of Omni holds it open.
-        // THE SAME PLACEMENT ON EVERY SYSTEM, VERIFIED ON macOS 15.7 (tart VM, 2026-09-22). The
-        // leading items were moved to `.primaryAction` pre-Tahoe on the theory that Sequoia drops
-        // `.navigation` items, and then given titled labels on the theory that an untitled label
-        // cannot be sized. Neither was the cause: the items were present and collapsed to 10x10
-        // because the TOOLBAR WAS REBUILT - the root swapped whole split views between modes and
-        // the detail swapped its content under a Group - and macOS 14/15 do not size SwiftUI items
-        // in a rebuilt toolbar. With one stable split view and a ZStack owner (see `body` and
-        // `split`) they measure 34x28 / 31x28 / 29x28 at launch and through OCR on/off cycles, at
-        // the leading edge where Tahoe puts them.
-        leadingModeItems(.navigation)
         if #available(macOS 26.0, *) {
             ToolbarItem(id: "nav.title", placement: .navigation) { NavTitleItem(browse: browse) }
                 .sharedBackgroundVisibility(.hidden)
@@ -161,10 +107,9 @@ struct SearchToolbar: ViewModifier {
         // NSToolbar's item list), which is why the AppKit item was there.
         //
         // Pre-Tahoe the trailing cluster is `.primaryAction` instead - see `trailingPlacement`.
-        // Bookmark the current search. The only way into History when recording is set to "Only when
-        // I bookmark", and a quick save otherwise. Appears once there's a search to keep.
-        if model.phase == .ready, !model.ocrMode, model.hasActiveSearch {
-            ToolbarItem(placement: .primaryAction) { BookmarkItem() }
+        if !showsBrowser && !model.hasQuery && !model.awaitingNextQuery {
+            ToolbarItem(id: "ocr.mode", placement: .primaryAction) { OCRModeItem() }
+            ToolbarItem(id: "serve.mode", placement: .primaryAction) { ServeItem() }
         }
         // Progressive disclosure: the filter/sort/view chrome appears with the first results - hidden,
         // not greyed out, during onboarding and in the idle state before any search - and then STAYS
@@ -196,7 +141,9 @@ struct SearchToolbar: ViewModifier {
         // the Photos browser was missing from this condition.
         // A browser is never shown with results; the search's own controls are out while it is.
         if model.phase == .ready, !model.ocrMode, showsBrowser, !model.hasResults {
-            ToolbarItem(id: "browse.view", placement: .primaryAction) { ViewModePicker() }
+            ToolbarItem(id: "browse.actions", placement: .primaryAction) {
+                BrowserActions(folder: browse == .folder)
+            }
         }
         if model.phase == .ready, !model.ocrMode, !showsBrowser, model.sortViewShown {
         ToolbarItem(placement: .primaryAction) { SortViewItem() }
@@ -205,8 +152,7 @@ struct SearchToolbar: ViewModifier {
         // pair in. Not in OCR mode: that mode has its own Open Document and Share, for the
         // document rather than for the index.
         if model.phase == .ready, !model.ocrMode {
-            if #available(macOS 26.0, *) { ToolbarSpacer(.fixed) }
-            fileActions
+            if !showsBrowser { fileActions }
         }
     }
 }
@@ -215,7 +161,7 @@ struct SearchToolbar: ViewModifier {
 
 /// The leading navigation group: back/forward when there is somewhere to go, then the name of
 /// whatever is being browsed. 10pt between them - Finder's gap, measured at 11.
-private struct NavTitleItem: View {
+struct NavTitleItem: View {
     @Environment(AppModel.self) private var model: AppModel
     @Environment(OCRSession.self) private var ocr
     let browse: SearchToolbar.BrowseMode
@@ -226,96 +172,28 @@ private struct NavTitleItem: View {
             // "ambiguous width/height" warning for it on every layout pass, so 1pt of clear keeps
             // it measurable while nothing is being browsed.
             Color.clear.frame(width: 1, height: 1)
-            if showsHistoryControls {
-                historyControls
-                    .modifier(NavPill())
-                    .padding(.trailing, 10)
-            }
+            if !model.usesCenteredSearch && !model.ocrMode { OrbitNavigation() }
             browseTitle
             Color.clear.frame(width: 1, height: 1)
         }
     }
 
-    /// Whether the back/forward chevrons have anything to show. Also decides whether the leading
-    /// toolbar item gets a Liquid Glass background on Tahoe - an empty item must not draw one.
-    private var showsHistoryControls: Bool {
-        // NOT IN OCR MODE. This trail is the SEARCH history; stepping it while reading a transcript
-        // changes a result set you cannot see, and leaves the chevrons looking like page navigation
-        // for the document - which they are not. OCR has its own page rail for that.
-        model.phase == .ready && !model.ocrMode && (model.canGoBack || model.canGoForward)
-    }
-
-    /// The chevrons' own Liquid Glass capsule, since the toolbar item they sit in deliberately
-    /// draws none (it also holds the name, which must stay outside the glass).
-    private struct NavPill: ViewModifier {
-        func body(content: Content) -> some View {
-            if #available(macOS 26.0, *) {
-                // Interactive: it holds buttons, and the glass should answer the pointer the way the
-                // system's own toolbar capsules do.
-                content.glassEffect(.regular.interactive(), in: .capsule)
-            } else {
-                content
-            }
-        }
-    }
-
-    /// ONE capsule holding both chevrons with a hairline between them - Finder's shape, measured
-    /// at 75x28 with a divider down the middle. A `ControlGroup` cannot draw it here: with the
-    /// toolbar item's shared background hidden (which it must be, so the name stays outside the
-    /// glass) each of its buttons grew a capsule of ITS own and the pair rendered as two circles.
-    /// So the capsule is drawn once, around a plain HStack.
-    @ViewBuilder private var historyControls: some View {
-        HStack(spacing: 0) {
-            // The View menu owns Cmd-[ / Cmd-] (single owner, avoids a duplicate-shortcut
-            // conflict); these buttons are click targets that name the same chords.
-            navButton("chevron.backward", enabled: model.canGoBack,
-                      help: "Back  \u{2318}[", label: "Back") { model.goBack() }
-            // The capsule's hairline. Before Tahoe there is no capsule (NavPill) and Finder's pair
-            // has no rule between its chevrons.
-            if #available(macOS 26.0, *) { Divider().frame(height: 15) }
-            navButton("chevron.forward", enabled: model.canGoForward,
-                      help: "Forward  \u{2318}]", label: "Forward") { model.goForward() }
-        }
-        .fixedSize()
-    }
-
-    private func navButton(_ symbol: String, enabled: Bool, help: String, label: String,
-                           action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            // Titled, for the same reason as sidebarToggleButton: a bare Image collapses the
-            // enclosing toolbar item to 10x10 on Sequoia.
-            Label(label, systemImage: symbol)
-                // `.borderless` tints its own label and IGNORES this, which left the enabled
-                // chevron at a measured 127 against the mode glyphs' 77 - so `.plain`, which does
-                // not. Finder's own chevrons sample at 110 enabled and 196 disabled: secondary and
-                // quaternary, not primary and tertiary. Its back arrow is not black either.
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(enabled ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tertiary))
-                // 36pt, which is what the SYSTEM draws for a toolbar item's capsule - measured off
-                // the mode pill next door, whose fill runs y=8..43 in a toolbar strip where this
-                // one ran y=12..39. Hand-drawing the capsule means hand-matching its height too.
-                .frame(width: 37, height: 36)
-                .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .disabled(!enabled)
-        .help(help)
-        .accessibilityLabel(label)
-    }
-
     /// The name of whatever is being browsed, or nil when nothing is. Nil is what removes the
     /// toolbar item entirely - an always-present item holding an empty `Text` still cost a full
     /// Tahoe inter-group gap, which is the hole the name used to sit behind.
-    private var browseTitleText: (name: String, help: String)? {
+    var browseTitleText: (name: String, help: String)? {
         // The open document, where every other mode puts the thing being looked at. Preview names
         // its document in the same slot; leaving it blank made OCR the one mode whose toolbar did
         // not say what was on screen.
         if model.ocrMode {
             return ocr.documentName.isEmpty ? nil : (ocr.documentName, ocr.documentName)
         }
-        if browse == .recents { return ("Recents", "Recents") }
-        if browse == .clipboardOff { return ("Clipboard", "Clipboard") }
-        if browse == .screenshots { return ("Screenshots", "Screenshots") }
+        if let origin = model.searchSession?.origin, model.usesCenteredSearch {
+            return (SpecialFolder.name(for: origin), origin.path)
+        }
+        if browse == .recents { return (BrowserText.label("最近使用","Recents"), "Recents") }
+        if browse == .clipboardOff { return (BrowserText.label("剪贴板","Clipboard"), "Clipboard") }
+        if browse == .screenshots { return (BrowserText.label("截屏","Screenshots"), "Screenshots") }
         if browse == .photos, let source = model.browsedPhotoSource {
             return (source.title, source.title)
         }
@@ -327,25 +205,17 @@ private struct NavTitleItem: View {
             let shown = model.browsingFolderShown ?? folder
             return (SpecialFolder.name(for: shown), shown.path)
         }
+        if model.hasQuery || model.fileQuery != nil || model.awaitingNextQuery { return (BrowserText.label("搜索","Search"),model.query) }
         return nil
     }
 
     @ViewBuilder private var browseTitle: some View {
         if let t = browseTitleText {
-            // PLAIN TEXT, like Finder. A Menu was tried and is wrong: Finder's title carries no
-            // disclosure chevron and no button chrome, and the ancestors already have two ways up
-            // (the back chevron and the sidebar). The path is on hover.
-            //
-            // SECONDARY, not primary. Sampled from a side-by-side: Finder's title is a mid grey
-            // (darkest pixel 160 against a 255 ground), where this was rendering near-black.
-            //
-            // SF SEMIBOLD 15, not `.headline`. Measured off a real NSWindow's titlebar text field
-            // rather than matched by eye: it reports .SFNS-Semibold at 15.0pt, where `.headline`
-            // resolves to Bold 13 on macOS. Two points smaller and a weight heavier is exactly the
-            // mismatch that reads as "nearly Finder" beside a Finder window.
             Text(t.name)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.secondary)
+                .readingFont(15).fontWeight(.semibold).lineLimit(1)
+                .padding(.leading, model.usesCenteredSearch ? 0 : 13)
+                .truncationMode(.middle).frame(maxWidth: 300, alignment: .leading)
+                .foregroundStyle(.primary)
                 .help(t.help)
         }
     }
@@ -391,26 +261,28 @@ private struct ServeItem: View {
     }
 }
 
-private struct BookmarkItem: View {
-    @Environment(AppModel.self) private var model: AppModel
-
+private struct BrowserActions: View {
+    @Environment(AppModel.self) private var model
+    let folder: Bool
     var body: some View {
-        Button { model.toggleBookmarkCurrentSearch() } label: {
-            // No explicit color in the unbookmarked state, so the toolbar can dim it like every
-            // other button when the window resigns key (e.g. while Settings is open). Yellow is
-            // applied only when bookmarked, where the lit status color is intentional.
-            // Titled, so the item sizes on Sequoia - see sidebarToggleButton.
-            if model.currentSearchIsBookmarked {
-                Label("Remove Bookmark", systemImage: "star.fill").foregroundStyle(.yellow)
-            } else {
-                Label("Bookmark Search", systemImage: "star")
+        HStack(spacing: 2) {
+            action("square.grid.2x2", BrowserText.label("图标","Icons"), model.viewMode == .grid) { model.viewMode = .grid }
+            action("list.bullet", BrowserText.label("列表","List"), model.viewMode == .list) { model.viewMode = .list }
+            action("square.and.arrow.up", BrowserText.label("共享","Share")) {
+                SelectionShare.present(model.selectedURLsOrdered)
+            }.disabled(model.menuSelection.count == 0)
+            if !model.browserSearchOpen {
+                action("magnifyingglass", BrowserText.label("搜索","Find") + "  ⌘F") { SearchFieldFocus.focus() }
             }
-        }
-        // Cmd-D is owned by the File-menu "Bookmark Search" command (single owner, avoids a
-        // duplicate-shortcut conflict); the tooltip names it, and accessibilityLabel is what
-        // VoiceOver reads and what the toolbar-overflow menu shows for this icon-only button.
-        .help(model.currentSearchIsBookmarked ? "Remove Bookmark  \u{2318}D" : "Bookmark Search  \u{2318}D")
-        .accessibilityLabel(model.currentSearchIsBookmarked ? "Remove Bookmark" : "Bookmark Search")
+        }.fixedSize()
+    }
+    private func action(_ symbol: String, _ title: String, _ selected: Bool = false,
+                        run: @escaping () -> Void) -> some View {
+        Button(action: run) {
+            Image(systemName:symbol).font(.system(size:17,weight:.medium))
+                .frame(width:36,height:32).contentShape(Rectangle())
+                .background(selected ? Color.primary.opacity(0.09) : .clear,in:Capsule())
+        }.buttonStyle(.plain).help(title).accessibilityLabel(title)
     }
 }
 
@@ -493,7 +365,7 @@ private struct SortViewItem: View {
     }
 }
 
-private struct FilterItem: View {
+struct FilterItem: View {
     @Environment(AppModel.self) private var model: AppModel
 
     var body: some View {

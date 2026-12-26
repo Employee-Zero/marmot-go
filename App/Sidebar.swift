@@ -11,6 +11,7 @@ enum SidebarSelection: Hashable {
     case photos(String)   // a Photos source, by its root key
     case clipboard
     case screenshots
+    case ocr
     case history(String)
     /// A linked Mac (by peer id), or a folder it shares (docs/notes/link.md).
     case linkedMac(String)
@@ -69,15 +70,18 @@ extension EnvironmentValues {
     }
 }
 
+private let sidebarIndicatorInset: CGFloat = 16
 private struct SidebarRow: ViewModifier {
     let tag: SidebarSelection
     @Environment(\.sidebarSelection) private var selection
     func body(content: Content) -> some View {
         let on = selection?.flag(tag).on ?? false
         content
+            .readingFont()
             .environment(\.sidebarRowSelected, on)
             .tag(tag)
-            .listRowBackground(SidebarPill(on: on).padding(.horizontal, 10))
+            .padding(.trailing, sidebarIndicatorInset)
+            .listRowBackground(SidebarPill(on: on).padding(.horizontal, 10).padding(.trailing, sidebarIndicatorInset))
     }
 }
 
@@ -116,7 +120,7 @@ extension View {
     }
     /// A row's icon: with the title before macOS 27, in the accent colour on every row there.
     @ViewBuilder fileprivate func sidebarIcon(_ on: Bool, else other: some ShapeStyle) -> some View {
-        if #available(macOS 27.0, *) { modifier(SidebarIcon27()) }
+        if #available(macOS 27.0, *) { modifier(SidebarIcon27()).font(.system(size: 16)) }
         else { modifier(SidebarTint(on: on, other: AnyShapeStyle(other))) }
     }
 }
@@ -160,6 +164,15 @@ private struct SidebarHighlightOff: NSViewRepresentable {
             var container = view.superview
             while let c = container {
                 if let table = Self.firstTable(in: c) {
+                    if let scroll = table.enclosingScrollView {
+                        // A List can reinstall its NSScroller after a selection/layout pass.
+                        // Hide the indicator itself. Keep NSScrollView and wheel events intact.
+                        if let bar = scroll.verticalScroller {
+                            if bar.alphaValue != 0 { bar.alphaValue = 0 }
+                            if !bar.isHidden { bar.isHidden = true }
+                        }
+                        if scroll.hasVerticalScroller { scroll.hasVerticalScroller = false }
+                    }
                     if table.selectionHighlightStyle != .none { table.selectionHighlightStyle = .none }
                     return
                 }
@@ -171,6 +184,74 @@ private struct SidebarHighlightOff: NSViewRepresentable {
         if let t = root as? NSTableView { return t }
         for sub in root.subviews { if let t = firstTable(in: sub) { return t } }
         return nil
+    }
+}
+
+// Stable identifiers for View > Sidebar Items. Visibility is independent of indexing.
+enum SidebarShortcut: Int, CaseIterable {
+    case recents = 1, clipboard = 2, screenshots = 4, ocr = 8
+    case applications = 16, downloads = 32, documents = 64
+    static let tools: [Self] = [.recents, .clipboard, .screenshots, .ocr]
+    static let locations: [Self] = [.applications, .downloads, .documents]
+    var title: String {
+        switch self {
+        case .recents: BrowserText.label("最近使用","Recents")
+        case .clipboard: BrowserText.label("剪贴板","Clipboard")
+        case .screenshots: BrowserText.label("截屏","Screenshots")
+        case .ocr: BrowserText.label("文字识别","Text Recognition")
+        case .applications: BrowserText.label("应用程序","Applications")
+        case .downloads: BrowserText.label("下载","Downloads")
+        case .documents: BrowserText.label("文稿","Documents")
+        }
+    }
+    var path: String? {
+        switch self {
+        case .applications: "/Applications"
+        case .downloads: NSHomeDirectory() + "/Downloads"
+        case .documents: NSHomeDirectory() + "/Documents"
+        default: nil
+        }
+    }
+    static func visible(_ path: String?, hidden: Int) -> Bool {
+        guard let path, let item = locations.first(where: { $0.path == path }) else { return true }
+        return hidden & item.rawValue == 0
+    }
+    // Reorder the visible slots only. A hidden row keeps its slot when restored.
+    static func moving(_ ids: [String], visible: [String], from: IndexSet, to: Int) -> [String] {
+        guard !from.isEmpty, from.allSatisfy(visible.indices.contains), (0...visible.count).contains(to) else { return ids }
+        var ordered = visible
+        ordered.move(fromOffsets: from, toOffset: to)
+        let movable = Set(visible)
+        var replacement = ordered.makeIterator()
+        return ids.map { movable.contains($0) ? replacement.next() ?? $0 : $0 }
+    }
+}
+
+struct SidebarItemsMenu: View {
+    let model: AppModel
+    @AppStorage("local.hiddenSidebarItems") private var hidden = 0
+    private func toggle(_ item: SidebarShortcut) -> some View {
+        Toggle(item.title, isOn: Binding(
+            get: {
+                guard hidden & item.rawValue == 0 else { return false }
+                guard let path = item.path else { return true }
+                return model.historyBookmarks.contains { $0.favoriteFolder == path }
+            },
+            set: { shown in
+                if shown {
+                    if let path = item.path, !model.historyBookmarks.contains(where: { $0.favoriteFolder == path }) {
+                        model.addFavorite(URL(fileURLWithPath: path, isDirectory: true))
+                    }
+                    hidden &= ~item.rawValue
+                } else { hidden |= item.rawValue }
+            }))
+    }
+    var body: some View {
+        Menu(BrowserText.label("侧栏项目","Sidebar Items")) {
+            ForEach(SidebarShortcut.tools, id: \.rawValue) { toggle($0) }
+            Divider()
+            ForEach(SidebarShortcut.locations, id: \.rawValue) { toggle($0) }
+        }
     }
 }
 
@@ -190,6 +271,8 @@ struct Sidebar: View {
     /// "nothing", so the selection handler has nothing to do: it cleared the map, which is how
     /// Show Map on a selected folder wiped itself one update later.
     @State private var unmarkedOnly = false
+    @AppStorage("local.showIndex") private var showIndex = true
+    @AppStorage("local.indexExpanded") private var indexExpanded = false
     @State private var folds = SidebarFolds.load()
 
 
@@ -215,17 +298,37 @@ struct Sidebar: View {
     private struct VisibleFolder: Identifiable {
         let url: URL
         let depth: Int
+        let parent: String
         let hasChildren: Bool
         var id: String { url.path }
     }
 
+    @AppStorage("local.indexOrder") private var order = Data()
+    @AppStorage("local.photoOrder") private var photoOrder = Data()
+
+    // A List offers insertion offsets in the flattened tree. Only accept
+    // boundaries between siblings. Subtrees are always rendered recursively.
+    private func moveFolder(_ rows: [VisibleFolder], _ from: IndexSet, _ to: Int) {
+        guard from.count == 1, let i = from.first, rows.indices.contains(i) else { return }
+        let f = rows[i]
+        let siblings = rows.indices.filter { rows[$0].parent == f.parent }
+        guard let first = siblings.first, let last = siblings.last,
+              let src = siblings.firstIndex(of: i) else { return }
+        let end = rows.indices.first { $0 > last && rows[$0].depth <= f.depth } ?? rows.count
+        guard to >= first, to == end || siblings.contains(to) else { return }
+        var ids = siblings.map { rows[$0].id }
+        ids.move(fromOffsets: IndexSet(integer: src), toOffset: siblings.firstIndex(of: to) ?? ids.count)
+        order = SidebarOrder.store(ids, in: order, group: f.parent)
+    }
+
     private var visibleFolders: [VisibleFolder] {
         var out: [VisibleFolder] = []
-        func walk(_ nodes: [RootScope.Node], _ depth: Int) {
-            for n in nodes {
+        let saved = SidebarOrder.read(order)
+        func walk(_ nodes: [RootScope.Node], _ depth: Int, _ parent: String = "") {
+            for n in SidebarOrder.sorted(nodes, saved[parent], { $0.url.path }) {
                 let kids = n.children ?? []
-                out.append(VisibleFolder(url: n.url, depth: depth, hasChildren: !kids.isEmpty))
-                if !kids.isEmpty, !folds.collapsed.contains("folder:" + n.url.path) { walk(kids, depth + 1) }
+                out.append(VisibleFolder(url: n.url, depth: depth, parent: parent, hasChildren: !kids.isEmpty))
+                if !kids.isEmpty, !folds.collapsed.contains("folder:" + n.url.path) { walk(kids, depth + 1, n.url.path) }
             }
         }
         walk(model.folderTree, 0)
@@ -245,7 +348,7 @@ struct Sidebar: View {
     /// `List` literal is what exceeded the type checker before, and merging the SECTIONS does not
     /// change that.
     @ViewBuilder private var sourcesSection: some View {
-            Section(isExpanded: $folds.section("Index")) {
+            Section(isExpanded: $indexExpanded) {
                 // NESTED, the way Finder's sidebar nests: the user's folders are a tree - a parent
                 // and the folders they added inside it - and a flat list could not say so.
                 //
@@ -254,10 +357,12 @@ struct Sidebar: View {
                 // every other fold in this sidebar, and a List that has drawn one keeps a triangle
                 // column for every row - the reason History and Linked Macs were built flat. The
                 // children are indented under their parent; the fold state is in SidebarFolds.
-                ForEach(visibleFolders) { f in
+                let rows = visibleFolders
+                ForEach(rows) { f in
                     folderRow(f.url, depth: f.depth, open: f.hasChildren ? $folds.section("folder:" + f.url.path) : nil)
                         .sidebarRow(.folder(f.url))
                 }
+                .onMove { moveFolder(rows, $0, $1) }
                 photoRows
                 // One "Add", and one PICKER behind it - see pickFolder. Whether the place is a
                 // folder or the photo library falls out of what was selected.
@@ -274,32 +379,65 @@ struct Sidebar: View {
                 }
                 .buttonStyle(.plain)
             } header: {
-                SidebarHeader("Index")
+                SidebarHeader(BrowserText.ui("Index"))
             }
     }
 
     /// Extracted for the same reason the folder rows are: two badge-heavy row sets in one `List`
     /// literal exceeded the type checker.
     @ViewBuilder private var photoRows: some View {
-        ForEach(model.photoSources) { source in
+        let photos = SidebarOrder.sorted(model.photoSources, SidebarOrder.read(photoOrder)[""], { $0.key })
+        ForEach(photos) { source in
             PhotoSourceRow(source: source,
                            deselect: { if selection == .photos(source.key) { selection = nil } })
             .sidebarRow(.photos(source.key))
+        }
+        .onMove { from, to in
+            var keys = photos.map { $0.key }
+            keys.move(fromOffsets: from, toOffset: to)
+            photoOrder = SidebarOrder.store(keys, in: photoOrder)
         }
     }
 
     /// The three sections. Split from `body` because the modifier chain below plus three
     /// badge-heavy sections in one literal exceeded the type checker.
+    // SwiftUI can restore even the overlay scroller while tracking a wheel.
+    // Clip only its trailing strip and give the row contents an equal inset.
+    @AppStorage("local.hiddenSidebarItems") private var hiddenItems = 0
+    @AppStorage("local.sidebarToolOrder") private var toolOrder = Data()
+
+    @ViewBuilder private var shortcutRows: some View {
+        let ordered = SidebarOrder.sorted(SidebarShortcut.tools, SidebarOrder.read(toolOrder)[""], { String($0.rawValue) })
+        let shown = ordered.filter { hiddenItems & $0.rawValue == 0 }
+        ForEach(shown, id: \.rawValue) { tool in
+            switch tool {
+            case .recents: RecentsRow().sidebarRow(.recents)
+            case .clipboard: ClipboardRow().sidebarRow(.clipboard)
+            case .screenshots: ScreenshotsRow().sidebarRow(.screenshots)
+            case .ocr:
+                HStack(spacing: 7) {
+                    Image(systemName: "text.viewfinder").foregroundStyle(Color.accentColor).frame(width: 16)
+                    Text(tool.title)
+                    Spacer()
+                }
+                .help(tool.title + "  ⌥⌘O")
+                .sidebarRow(.ocr)
+            default: EmptyView()
+            }
+        }
+        .onMove { from, to in
+            let ids = SidebarShortcut.moving(ordered.map { String($0.rawValue) },
+                         visible: shown.map { String($0.rawValue) }, from: from, to: to)
+            toolOrder = SidebarOrder.store(ids, in: toolOrder)
+        }
+    }
+
     private var list: some View {
         List(selection: $selection) {
-            // FIRST AND ALWAYS, above every header, where Finder puts its own Recents - a new
-            // install with nothing indexed has the row too, and it says so. Clipboard is the other
-            // smart folder, so it sits beside Recents rather than among the user's sources.
-            RecentsRow().sidebarRow(.recents)
-            ClipboardRow().sidebarRow(.clipboard)
-            ScreenshotsRow().sidebarRow(.screenshots)
+            shortcutRows
 
-            sourcesSection
+            HistorySections(folds: $folds, bookmarksOnly: true)
+            if showIndex { sourcesSection }
 
             LinkedMacsSection(folds: $folds)
 
@@ -313,6 +451,7 @@ struct Sidebar: View {
     var body: some View {
         list
             .listStyle(.sidebar)
+            .scrollIndicators(.never, axes: .vertical)
             .environment(\.sidebarSelection, selectionFlags)
             .onChange(of: selection, initial: true) { _, sel in
                 let flags = selectionFlags ?? SidebarSelectionFlags()
@@ -320,6 +459,8 @@ struct Sidebar: View {
                 if selectionFlags == nil { selectionFlags = flags }
             }
             .background(SidebarHighlightOff())
+            .padding(.trailing, -sidebarIndicatorInset)
+            .clipped()
         // Let the window's own sidebar material show through instead of the List's opaque fill.
         // The trailing inspector gets that for free because the system draws its background; a
         // sidebar List paints its own on top of it, which is what made this column read as a flat
@@ -339,6 +480,12 @@ struct Sidebar: View {
                 if marked == sel { return }
             }
             if unmarked, sel == nil { return }
+            if sel == .ocr {
+                deselectQuietly()
+                model.ocrMode = true
+                return
+            }
+            if sel != nil && !model.hasQuery { model.browserSearchOpen = false }
             if case .history(let id) = sel, let item = model.searchHistory.first(where: { $0.id == id }) {
                 // If it couldn't run (e.g. a file query whose file is gone), drop the selection so the
                 // row isn't left stuck-highlighted and a re-click still fires.
@@ -409,13 +556,13 @@ struct Sidebar: View {
         // and where they go moves with each release (on 27.2: the title centred, the buttons stacked
         // at full width; the hand-laid sheet had a centred title over trailing buttons).
         .alert("No access to Photos", isPresented: Binding(get: { model.showPhotoDenied }, set: { model.showPhotoDenied = $0 })) {
-            Button("Open Privacy Settings") {
+            Button(BrowserText.label("打开隐私设置","Open Privacy Settings")) {
                 if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Photos") {
                     NSWorkspace.shared.open(url)
                 }
             }
             // "Not Now", not "Cancel": nothing is being cancelled, macOS already recorded the decision.
-            Button("Not Now", role: .cancel) {}
+            Button(BrowserText.label("暂不","Not Now"), role: .cancel) {}
         }
         .onDeleteCommand {
             switch selection {
@@ -430,17 +577,24 @@ struct Sidebar: View {
             case .history(let id):
                 if let item = model.searchHistory.first(where: { $0.id == id }) { model.removeHistory(item) }
                 selection = nil
-            case .recents, .clipboard, .screenshots, .linkedMac, .linkedFolder, .none: break   // unlinking asks first: Settings or the row's menu
+            case .recents, .clipboard, .screenshots, .ocr, .linkedMac, .linkedFolder, .none: break   // unlinking asks first: Settings or the row's menu
             }
         }
-        // Drag a folder in from Finder to add it as a search root - the most natural gesture on
-        // macOS, alongside the existing Add Folder button.
+        // Save each reference. Only uncovered folders need an incremental indexing pass.
         .dropDestination(for: URL.self) { urls, _ in
-            guard !FileDrag.isActive else { return false }   // Omni's own drag: see FileDrag
-            let dirs = urls.filter { $0.hasDirectoryPath }
-            model.addRoots(dirs)
-            return !dirs.isEmpty
-        } isTargeted: { dropTargeted = $0 && !FileDrag.isActive }
+            let files = urls.filter { $0.isFileURL }
+            guard !files.isEmpty else { return false }
+            Task { @MainActor in
+                let dirs = await Task.detached(priority: .userInitiated) {
+                    files.filter {
+                        let info = try? $0.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
+                        return info?.isDirectory == true && info?.isPackage != true
+                    }
+                }.value
+                model.favoriteDrop(dirs)
+            }
+            return true
+        } isTargeted: { dropTargeted = $0 }
         .overlay {
             if dropTargeted {
                 DropRing()
@@ -528,11 +682,19 @@ struct Sidebar: View {
 /// Bookmarks, then History: one row per day that has searches, like Finder's own folders. Today
 /// and yesterday start open, older days closed, and a day the user opens or closes stays that way.
 private struct HistorySections: View {
+    @AppStorage("local.hiddenSidebarItems") private var hiddenItems = 0
+    @AppStorage("local.bookmarkOrder") private var bookmarkOrder = Data()
     @Environment(AppModel.self) private var model: AppModel
     @Binding var folds: SidebarFolds
 
     var body: some View {
-        let bookmarks = model.historyBookmarks
+        if bookmarksOnly { saved } else { recent }
+    }
+
+    var bookmarksOnly = false
+    @ViewBuilder private var saved: some View {
+        let ordered = SidebarOrder.sorted(model.historyBookmarks, SidebarOrder.read(bookmarkOrder)[""], { $0.id })
+        let bookmarks = ordered.filter { SidebarShortcut.visible($0.favoriteFolder, hidden: hiddenItems) }
         if !bookmarks.isEmpty {
             Section(isExpanded: $folds.section("Bookmarks")) {
                 // Not `if case` on a Row: an `if` is a view that may be no row, so the List walked
@@ -540,10 +702,17 @@ private struct HistorySections: View {
                 ForEach(bookmarks.map { Mark(id: $0.id.hashValue, item: $0) }) { mark in
                     historyRow(mark.item).sidebarRow(.history(mark.item.id))
                 }
+                .onMove { from, to in
+                    let keys = SidebarShortcut.moving(ordered.map(\.id), visible: bookmarks.map(\.id), from: from, to: to)
+                    bookmarkOrder = SidebarOrder.store(keys, in: bookmarkOrder)
+                }
             } header: {
-                SidebarHeader("Bookmarks")
+                SidebarHeader(BrowserText.label("个人收藏","Bookmarks"))
             }
         }
+    }
+
+    @ViewBuilder private var recent: some View {
         let days = model.historyDays
         // The day the rows are worded for: read here, so the section is drawn again when it turns.
         let today = model.calendarDay
@@ -580,7 +749,7 @@ private struct HistorySections: View {
                     .selectionDisabled(row.isDay)   // a day folds and unfolds; it is never selected
                 }
             } header: {
-                SidebarHeader("History")
+                SidebarHeader(BrowserText.label("历史记录","History"))
             }
         }
     }
@@ -632,23 +801,23 @@ private struct HistorySections: View {
         .accessibilityValue(open.wrappedValue ? "Expanded" : "Collapsed")
         .contextMenu {
             Button(role: .destructive) { model.removeHistory(day: day, month: month) } label: {
-                Label("Remove from History", systemImage: "trash")
+                Label(BrowserText.label("从历史记录移除","Remove from History"), systemImage: "trash")
             }
         }
     }
 
     private func historyRow(_ item: HistoryItem, indent: Bool = false) -> some View {
-        HoverRow { hovered in HistoryRowLabel(item: item, hovered: hovered) }
+        HoverRow { hovered in HistoryRowLabel(item: item, hovered: hovered, isHistory: indent) }
             .padding(.leading, indent ? 8 : 0)   // half an icon in from the day: enough to read as inside it
             .help(item.isFile ? (item.filePath ?? item.displayLabel) : item.displayText)
             .contextMenu {
                 Button { model.toggleHistoryBookmark(item) } label: {
-                    Label(item.bookmarked ? "Remove Bookmark" : "Bookmark Search",
+                    Label(item.bookmarked ? BrowserText.label("从个人收藏移除","Remove Bookmark") : BrowserText.label("收藏搜索","Bookmark Search"),
                           systemImage: item.bookmarked ? "star.slash" : "star")
                 }
                 Divider()
                 Button(role: .destructive) { model.removeHistory(item) } label: {
-                    Label("Remove from History", systemImage: "trash")
+                    Label(BrowserText.label("从历史记录移除","Remove from History"), systemImage: "trash")
                 }
             }
     }
@@ -662,6 +831,7 @@ private struct HistoryRowLabel: View {
     @Environment(\.sidebarRowSelected) private var on
     let item: HistoryItem
     let hovered: Bool
+    let isHistory: Bool
 
     var body: some View {
         HStack(spacing: 7) {
@@ -683,16 +853,20 @@ private struct HistoryRowLabel: View {
                 // The REST surface: a script or a curl, not an agent.
                 Image(systemName: "network").sidebarIcon(on, else: Color.secondary).frame(width: 16)
             } else {
-                Image(systemName: "magnifyingglass").sidebarIcon(on, else: Color.secondary).frame(width: 16)
+                let glyph = item.favoriteFolder.map { path in
+                    path.hasPrefix("/Volumes/") ? "folder" : SpecialFolder.symbol(for: URL(fileURLWithPath:path,isDirectory:true))
+                } ?? "magnifyingglass"
+                Image(systemName: glyph)
+                    .sidebarIcon(on, else: Color.secondary).frame(width: 16)
             }
             // THE WORDS ALONE: no scope after them ("Clipboard", a folder, "type:image"). Han,
             // 2026-11-05: a label repeating the filter is noise; the glyph below says a row is
             // filtered and the whole query is on hover.
-            Text(item.displayLabel).lineLimit(1).truncationMode(item.isFile ? .middle : .tail)
+            Text(item.displayLabel).lineLimit(1).truncationMode(.middle)
                 .sidebarTint(on, else: .primary)
                 .layoutPriority(1)       // the words the reader typed survive; the glyph gives way first
             Spacer(minLength: 0)
-            if hovered {
+            if isHistory && hovered {
                 // Under the pointer the trailing glyph gives way to Remove from
                 // History, drawn with the trash its context menu and the day's use:
                 // one action, one icon, wherever it appears.
@@ -701,7 +875,7 @@ private struct HistoryRowLabel: View {
                 }
                 .buttonStyle(.plain)
                 .help("Remove from History")
-            } else if item.isFiltered {
+            } else if isHistory && item.isFiltered {
                 // The one trailing glyph. A file row has none: its thumbnail already says what
                 // the file is (Han, 2026-11-05). A filtered search does, since the label drops
                 // the qualifiers and without it a filtered search and a bare one look identical.
@@ -729,7 +903,7 @@ private struct HoverRow<Content: View>: View {
 private struct SidebarHeader: View {
     let title: String
     init(_ title: String) { self.title = title }
-    var body: some View { Text(title).foregroundStyle(.secondary) }
+    var body: some View { Text(title).readingFont(11).fontWeight(.semibold).foregroundStyle(.secondary) }
 }
 
 /// A day in the History section: a calendar, named the way Finder dates things. Under the pointer it
@@ -973,10 +1147,10 @@ private struct PhotoSourceRow: View {
         // copy, no subtree to map, and Finder cannot reveal it.
         .contextMenu {
             Button { model.enterPhotoSource(source) } label: {
-                Label("Open", systemImage: "arrow.up.forward.app")
+                Label(BrowserText.label("打开","Open"), systemImage: "arrow.up.forward.app")
             }
             Button { model.enterPhotoSource(source); SearchFieldFocus.focus() } label: {
-                Label("Search in This Source", systemImage: "magnifyingglass")
+                Label(BrowserText.label("在此来源中搜索","Search in This Source"), systemImage: "magnifyingglass")
             }
             Divider()
             // By bundle id, not by path: /System/Applications is Apple's to rearrange,
@@ -985,20 +1159,20 @@ private struct PhotoSourceRow: View {
                 if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Photos") {
                     NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())
                 }
-            } label: { Label("Open in Photos", systemImage: "photo.on.rectangle.angled") }
+            } label: { Label(BrowserText.label("在“照片”中打开","Open in Photos"), systemImage: "photo.on.rectangle.angled") }
             Divider()
             if model.isFolderPaused(path: source.key) {
                 Button { model.setFolderPaused(path: source.key, false) } label: {
-                    Label("Resume Indexing", systemImage: "play.circle")
+                    Label(BrowserText.label("继续索引","Resume Indexing"), systemImage: "play.circle")
                 }
             } else {
                 Button { model.setFolderPaused(path: source.key, true) } label: {
-                    Label("Pause Indexing", systemImage: "pause.circle")
+                    Label(BrowserText.label("暂停索引","Pause Indexing"), systemImage: "pause.circle")
                 }
             }
             Divider()
             Button(role: .destructive) { deselect(); model.removePhotoSource(source) } label: {
-                Label("Remove from Omni", systemImage: "trash")
+                Label(BrowserText.label("从索引移除","Remove from Index"), systemImage: "trash")
             }
         }
     }
@@ -1021,7 +1195,7 @@ private struct ClipboardRow: View {
     var body: some View {
         HStack(spacing: 7) {
             Image(systemName: "list.clipboard").sidebarIcon(selected, else: .secondary).frame(width: 16)
-            Text("Clipboard").sidebarTint(selected, else: .primary)
+            Text(BrowserText.label("剪贴板","Clipboard")).sidebarTint(selected, else: .primary)
             Spacer()
             if model.clipboardEnabled, RootIndexState.isActive(model, key: key), !RootIndexState.isFinished(model, key: key),
                let fraction = RootIndexState.activeFraction(model, key: key) {
@@ -1034,25 +1208,25 @@ private struct ClipboardRow: View {
         }
         .help(model.clipboardEnabled ? "" : "Off")
         .contextMenu {
-            Button { model.enterClipboard() } label: { Label("Open", systemImage: "arrow.up.forward.app") }
+            Button { model.enterClipboard() } label: { Label(BrowserText.label("打开","Open"), systemImage: "arrow.up.forward.app") }
             if model.clipboardEnabled || model.clipboardHasClips {
                 Button { model.enterClipboard(); SearchFieldFocus.focus() } label: {
-                    Label("Search in Clipboard", systemImage: "magnifyingglass")
+                    Label(BrowserText.label("在剪贴板中搜索","Search in Clipboard"), systemImage: "magnifyingglass")
                 }
             }
             Divider()
             Toggle(isOn: Binding(get: { model.clipboardEnabled }, set: { model.setClipboardEnabled($0) })) {
-                Label("Save Clipboard History", systemImage: "list.clipboard")
+                Label(BrowserText.label("保存剪贴板历史记录","Save Clipboard History"), systemImage: "list.clipboard")
             }
             if model.clipboardFolderExists {
-                Button { NSWorkspace.shared.activateFileViewerSelecting([AppModel.clipboardDirectory]) } label: {
-                    Label("Show in Finder", systemImage: "folder")
+                Button { model.revealInOmni([AppModel.clipboardDirectory.path]) } label: {
+                    Label(BrowserText.reveal, systemImage: "folder")
                 }
             }
             if model.clipboardHasClips {
                 Divider()
                 Button(role: .destructive) { ClipboardClear.confirm(model) } label: {
-                    Label("Clear Clipboard History\u{2026}", systemImage: "trash")
+                    Label(BrowserText.label("清空剪贴板历史记录…","Clear Clipboard History\u{2026}"), systemImage: "trash")
                 }
             }
         }
@@ -1077,7 +1251,7 @@ private struct ScreenshotsRow: View {
         let _ = UIProbe.count("body.ScreenshotsRow")
         HStack(spacing: 7) {
             Image(systemName: "camera.viewfinder").sidebarIcon(selected, else: .secondary).frame(width: 16)
-            Text("Screenshots").sidebarTint(selected, else: .primary)
+            Text(BrowserText.label("截屏","Screenshots")).sidebarTint(selected, else: .primary)
             Spacer()
             let denied = model.screenshotsEnabled && model.screenshotsAccess == false
             if model.screenshotsEnabled, RootIndexState.isActive(model, key: key), !RootIndexState.isFinished(model, key: key),
@@ -1103,20 +1277,20 @@ private struct ScreenshotsRow: View {
         }
         .help(help)
         .contextMenu {
-            Button { model.enterScreenshots() } label: { Label("Open", systemImage: "arrow.up.forward.app") }
+            Button { model.enterScreenshots() } label: { Label(BrowserText.label("打开","Open"), systemImage: "arrow.up.forward.app") }
             if model.screenshotsEnabled || model.screenshotsHasShots {
                 Button { model.enterScreenshots(); SearchFieldFocus.focus() } label: {
-                    Label("Search in Screenshots", systemImage: "magnifyingglass")
+                    Label(BrowserText.label("在截屏中搜索","Search in Screenshots"), systemImage: "magnifyingglass")
                 }
             }
             Divider()
             Toggle(isOn: Binding(get: { model.screenshotsEnabled }, set: { model.setScreenshotsEnabled($0) })) {
-                Label("Record Screenshots", systemImage: "camera.viewfinder")
+                Label(BrowserText.label("记录截屏","Record Screenshots"), systemImage: "camera.viewfinder")
             }
             if model.screenshotsHasShots {
                 Divider()
                 Button(role: .destructive) { ScreenshotsClear.confirm(model) } label: {
-                    Label("Clear Screenshots\u{2026}", systemImage: "trash")
+                    Label(BrowserText.label("清空截屏…","Clear Screenshots\u{2026}"), systemImage: "trash")
                 }
             }
         }
@@ -1130,7 +1304,7 @@ private struct RecentsRow: View {
     var body: some View {
         HStack(spacing: 7) {
             Image(systemName: "clock").sidebarIcon(selected, else: .secondary).frame(width: 16)
-            Text("Recents").sidebarTint(selected, else: .primary)
+            Text(BrowserText.label("最近使用","Recents")).sidebarTint(selected, else: .primary)
             Spacer()
         }
     }
@@ -1160,7 +1334,7 @@ private struct CoveredFolderRow: View {
             // NOT "Remove from Omni". This is not a root, so there is nothing to un-index - the
             // parent still covers these files. It only forgets the shortcut.
             Button { model.removeCoveredFolder(url) } label: {
-                Label("Remove from Sidebar", systemImage: "trash")
+                Label(BrowserText.label("从边栏移除","Remove from Sidebar"), systemImage: "trash")
             }
         }
     }
@@ -1389,7 +1563,7 @@ private struct LinkedMacsSection: View {
             .onReceive(NotificationCenter.default.publisher(for: AppDelegate.dismissSheetsForQuit)) { _ in confirmUnlink = nil }
             .confirmationDialog(confirmUnlink.map { "Unlink \u{201C}\($0.name)\u{201D}?" } ?? "", isPresented: Binding(
                 get: { confirmUnlink != nil }, set: { if !$0 { confirmUnlink = nil } })) {
-                Button("Unlink", role: .destructive) {
+                Button(BrowserText.label("取消关联","Unlink"), role: .destructive) {
                     if let p = confirmUnlink {
                         if model.linkedScope?.peer == p.id { model.leaveLinkedScope() }
                         link.unlink(p.id)
@@ -1438,30 +1612,30 @@ private struct LinkedMacRow: View {
         .help(LinkedMacIcon.status(link, peer))
         .contextMenu {
             Button { model.enterLinkedMac(peer.id); SearchFieldFocus.focus() } label: {
-                Label("Search \(peer.name)", systemImage: "magnifyingglass")
+                Label(BrowserText.label("搜索 \(peer.name)","Search \(peer.name)"), systemImage: "magnifyingglass")
             }
             if !online {
-                Button { link.retry(peer.id) } label: { Label("Reconnect", systemImage: "arrow.clockwise") }
+                Button { link.retry(peer.id) } label: { Label(BrowserText.label("重新连接","Reconnect"), systemImage: "arrow.clockwise") }
             }
             Divider()
             Toggle(isOn: Binding(get: { peer.allowSearch }, set: { link.setAllowSearch(peer.id, $0) })) {
-                Label("Allow Searching This Mac", systemImage: "magnifyingglass")
+                Label(BrowserText.label("允许搜索这台 Mac","Allow Searching This Mac"), systemImage: "magnifyingglass")
             }
             Toggle(isOn: Binding(get: { peer.allowFetch }, set: { link.setAllowFetch(peer.id, $0) })) {
-                Label("Allow Opening Files", systemImage: "doc")
+                Label(BrowserText.label("允许打开文件","Allow Opening Files"), systemImage: "doc")
             }
             .disabled(!peer.allowSearch)
             Toggle(isOn: Binding(get: { peer.allowClipboard == true }, set: { link.setAllowClipboard(peer.id, $0) })) {
-                Label("Allow Clipboard History", systemImage: "list.clipboard")
+                Label(BrowserText.label("允许剪贴板历史记录","Allow Clipboard History"), systemImage: "list.clipboard")
             }
             .disabled(!peer.allowSearch)
             Toggle(isOn: Binding(get: { peer.allowElsewhere == true }, set: { link.setAllowElsewhere(peer.id, $0) })) {
-                Label("Allow from Other Networks", systemImage: "network")
+                Label(BrowserText.label("允许从其他网络访问","Allow from Other Networks"), systemImage: "network")
             }
             .disabled(!peer.allowSearch)
             Divider()
             Button(role: .destructive, action: unlink) {
-                Label("Unlink\u{2026}", systemImage: "trash")
+                Label(BrowserText.label("取消关联…","Unlink\u{2026}"), systemImage: "trash")
             }
         }
     }
@@ -1487,11 +1661,27 @@ private struct LinkedFolderRow: View {
         .help(source.isOwn ? "" : source.key)
         .contextMenu {
             Button { model.enterLinkedMac(peer, folder: source.key) } label: {
-                Label("Open", systemImage: "arrow.up.forward.app")
+                Label(BrowserText.label("打开","Open"), systemImage: "arrow.up.forward.app")
             }
             Button { model.enterLinkedMac(peer, folder: source.key); SearchFieldFocus.focus() } label: {
-                Label(source.isOwn ? "Search in \(source.name)" : "Search in This Folder", systemImage: "magnifyingglass")
+                Label(source.isOwn ? BrowserText.label("在“\(source.name)”中搜索","Search in \(source.name)") : BrowserText.label("在此文件夹中搜索","Search in This Folder"), systemImage: "magnifyingglass")
             }
         }
+    }
+}
+
+private enum SidebarOrder {
+    static func read(_ data: Data) -> [String:[String]] {
+        (try? JSONDecoder().decode([String:[String]].self, from: data)) ?? [:]
+    }
+    static func store(_ keys: [String], in data: Data, group: String = "") -> Data {
+        var map = read(data)
+        map[group] = keys
+        return (try? JSONEncoder().encode(map)) ?? data
+    }
+    static func sorted<T>(_ items: [T], _ keys: [String]?, _ key: (T) -> String) -> [T] {
+        guard let keys, !keys.isEmpty else { return items }
+        let ranks = Dictionary(keys.enumerated().map { ($1, $0) }, uniquingKeysWith: min)
+        return items.sorted { ranks[key($0), default: Int.max] < ranks[key($1), default: Int.max] }
     }
 }

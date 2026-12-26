@@ -2,6 +2,7 @@ import SwiftUI
 import AppKit
 import os
 import OmniKit
+import MLX
 
 /// Exits the process immediately on quit, bypassing AppKit's normal exit(). The reason: letting the C
 /// runtime run atexit/static destructors tears down MLX's C++ globals (Scheduler, CompilerCache), which
@@ -49,7 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// on the app's own class - the one call every quit makes - asks each sheet's owner to close it
     /// (`dismissSheetsForQuit`), and runs once none is attached: at most a second and a half later.
     /// Nothing a sheet holds outlives a quit anyway.
-    static let dismissSheetsForQuit = Notification.Name("io.hanxiao.omni.dismissSheetsForQuit")
+    static let dismissSheetsForQuit = Notification.Name("app.aifinderspotlight.mac.dismissSheetsForQuit")
 
     private static func letQuitEndSheets() {
         guard let app = NSApp, let cls = object_getClass(app) else { return }
@@ -133,7 +134,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// instance comes forward even if its window is hidden. `NSRunningApplication.activate()` is
     /// NOT a reopen (the same fact the chaos suite records), so activation alone leaves a
     /// close-to-hide window hidden and the double-click appears to do nothing.
-    static let reopenNotification = Notification.Name("io.hanxiao.omni.reopen")
+    static let reopenNotification = Notification.Name("app.aifinderspotlight.mac.reopen")
 
     /// ONE INSTANCE PER INDEX, enforced here as well as in Info.plist.
     ///
@@ -180,6 +181,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if let icon = LocalBrand.icon { NSApp.applicationIconImage = icon }
         MainActor.assumeIsolated {
             AppModel.shared?.sweepTemporaryFilesOnce()
             ProfilingService.retireOldConsent()
@@ -292,7 +294,7 @@ struct OmniApp: App {
     @State private var showGoToFolder = false
 
     var body: some Scene {
-        Window("Omni", id: "main") {
+        Window("AI Finder & Spotlight", id: "main") {
             ContentView()
                 .environment(model)
                 .environment(ocr)
@@ -305,6 +307,7 @@ struct OmniApp: App {
                     model.remoteError = nil; model.pendingDisable = nil   // alerts are sheets too
                 }
                 .onAppear {
+                    QuickSearch.shared.install(model)
                     ocr.willRun = { [weak model] in model?.beginOCRRun() }
                     ocr.didFinishRun = { [weak model] in model?.endOCRRun() }
                     ocr.onModelResident = { [weak model] on in model?.setOCRResident(on) }
@@ -396,7 +399,9 @@ struct OmniApp: App {
 /// the App's body, and with it the window's root view and the toolbar: one whole-window render per
 /// selection change (counted per perf-script step, 2026-10-26). Here they re-run the menus alone.
 private struct OmniCommands: Commands {
+    @AppStorage("local.showIndex") private var showIndex = true
     let model: AppModel
+    @AppStorage("local.typePercent") private var typePercent = 130
     let ocr: OCRSession
     @Binding var showGoToFolder: Bool
 
@@ -406,7 +411,7 @@ private struct OmniCommands: Commands {
         // quitting - not a job that pins this Mac for minutes; it sat one slip below About,
         // and its real home is Settings > Performance, where it still is (in developer mode).
         CommandGroup(replacing: .appInfo) {
-            Button("About Omni") { showAbout() }
+            Button(BrowserText.ui("About AI Finder & Spotlight")) { showAbout() }
             Divider()
             Button("Check for Updates\u{2026}") { Updater.check(userInitiated: true) }
         }
@@ -438,6 +443,14 @@ private struct OmniCommands: Commands {
         // The primary actions on the selected result, reachable from the menu bar and keyboard
         // with visible shortcut hints (previously double-click / context-menu only).
         CommandGroup(after: .newItem) {
+            Button(BrowserText.label("新建文件夹…","New Folder…")) { if let folder = model.activeDirectory { model.nameItem(in:folder) } }
+                .keyboardShortcut("n",modifiers:[.command,.shift]).disabled(model.liveDirectory == nil)
+            Button(BrowserText.label("将项目移到这里","Move Items Here")) {
+                if let folder = model.activeDirectory, !isTextResponderFocused() { model.pasteFiles(into:folder, move:true) }
+            }.keyboardShortcut("v",modifiers:[.command,.option]).disabled(model.liveDirectory == nil)
+            Button("Refresh Folder") {
+                if model.activeDirectory != nil { model.requestBrowserReload() }
+            }.keyboardShortcut("r",modifiers:.command).disabled(model.liveDirectory == nil)
             // The OCR toggle's tooltip names this chord, so the menu bar has to own it:
             // a key equivalent declared only on a toolbar button never fires on macOS, and
             // an advertised-but-dead shortcut is worse than none.
@@ -602,12 +615,22 @@ private struct OmniCommands: Commands {
             // so if AppKit ever does add one back this is the same command twice, not a clash.
             Button(model.sidebarShown ? "Hide Sidebar" : "Show Sidebar") { NSApp.sendAction(Selector(("toggleSidebar:")), to: nil, from: nil) }
                 .keyboardShortcut("s", modifiers: [.command, .control])
+            OrbitToolbarMenu()
+            SidebarItemsMenu(model: model)
+            Toggle("Show Index", isOn: $showIndex)
             // Back / Forward used to live here. They are in GO now, where Finder keeps them,
             // and they cannot be in both: two menu items with one key equivalent make AppKit
             // strip the chord from one of them, which shows up as Cmd-[ silently doing nothing.
             // The toolbar chevrons still name the same chords; the Go menu owns them.
             // Inline Picker so the active mode gets a checkmark (Finder-style); the Cmd-1/Cmd-2
             // shortcuts ride on the items.
+            Menu(BrowserText.label("文字大小", "Text Size")) {
+                Picker(BrowserText.label("文字大小", "Text Size"), selection: $typePercent) {
+                    ForEach([90, 100, 105, 110, 115, 120, 125, 130, 140, 150, 160], id: \.self) { n in
+                        Text(n == 130 ? "13 pt · Finder" : String(format: n % 10 == 0 ? "%.0f pt" : "%.1f pt", Double(n) / 10)).tag(n)
+                    }
+                }.pickerStyle(.inline)
+            }
             Picker("View", selection: Binding(get: { model.viewMode }, set: { model.viewMode = $0 })) {
                 Text("as Gallery").keyboardShortcut("1", modifiers: .command).tag(ResultViewMode.grid)
                 Text("as List").keyboardShortcut("2", modifiers: .command).tag(ResultViewMode.list)
@@ -631,9 +654,9 @@ private struct OmniCommands: Commands {
                 .keyboardShortcut("]", modifiers: .command)
                 .disabled(!model.canGoForward)
             // Finder's chord for this exact action, on the exact same meaning.
-            Button("Enclosing Folder") { model.enterFolder(model.enclosingFolder) }
+            Button("Enclosing Folder") { model.goUpFromToolbar() }
                 .keyboardShortcut(.upArrow, modifiers: .command)
-                .disabled(model.enclosingFolder == nil)
+                .disabled(model.toolbarParent == nil)
             Divider()
             // Finder lists Documents / Desktop / Downloads here; ours are whatever the user
             // added, which is the same idea with the right contents for this app.
@@ -664,9 +687,7 @@ private struct OmniCommands: Commands {
         // Use Selection for Find, so it joins them.
         CommandGroup(after: .textEditing) {
             Button("Find") {
-                guard let w = NSApp.keyWindow ?? NSApp.mainWindow,
-                      let item = w.toolbar?.items.compactMap({ $0 as? NSSearchToolbarItem }).first else { return }
-                w.makeFirstResponder(item.searchField)
+                SearchFieldFocus.focus()
             }
             .keyboardShortcut("f", modifiers: .command)
             Button("Find Next") { ocr.stepMatch(by: 1) }
@@ -681,7 +702,7 @@ private struct OmniCommands: Commands {
         }
         CommandGroup(replacing: .help) {
             Button("Omni Website") { NSWorkspace.shared.open(URL(string: "https://hanxiao.io/omni")!) }
-            Button("Omni Keyboard Shortcuts") { showShortcuts() }
+            Button("Keyboard Shortcuts") { showShortcuts() }
                 .keyboardShortcut("/", modifiers: .command)
         }
     }
@@ -739,9 +760,13 @@ private struct OmniCommands: Commands {
     ///    turns a FILE/IMAGE (or, with nothing focused, text) into a search. Other windows (Settings,
     ///    Shortcuts) get the standard paste so their text fields keep working.
     private func pasteCommand() {
+        if let folder = model.activeDirectory, !isTextResponderFocused() {
+            if !model.pasteFiles(into:folder) { NSSound.beep() }
+            return
+        }
         let pb = NSPasteboard.general
         let hasText = pb.string(forType: .string) != nil
-        if isTextResponderFocused() && hasText {
+        if isTextResponderFocused() && (hasText || model.activeDirectory != nil) {
             NSApp.sendAction(#selector(NSText.paste(_:)), to: nil, from: nil)
             return
         }
@@ -752,7 +777,7 @@ private struct OmniCommands: Commands {
         // Both panes then go through the SAME router as a drop does - paste and drop are one
         // gesture with two names, and the pane only decides what happens at the end.
         let ownsSearch = (NSApp.keyWindow?.toolbar?.items.contains { $0 is NSSearchToolbarItem }) ?? false
-        if model.ocrMode || ownsSearch {
+        if model.ocrMode || ownsSearch || (model.usesCenteredSearch && NSApp.keyWindow?.identifier?.rawValue.hasPrefix("main") == true) {
             model.pastingFromClipboard = true
             defer { model.pastingFromClipboard = false }
             if DropRouter.handle(pb, model: model, ocr: ocr) { return }
@@ -763,13 +788,18 @@ private struct OmniCommands: Commands {
     /// Cmd-C: copy the selected result paths when the results have focus; otherwise the standard text
     /// copy (so copying inside the search field, Settings, etc. is unchanged).
     private func copyCommand() {
-        if !isTextResponderFocused(), model.hasSelection { model.copySelectedFiles() }
+        if !isTextResponderFocused(), model.activeDirectory != nil {
+            let urls = model.directorySelection
+            if !urls.isEmpty { OmniPasteboard.copyFiles(urls,text:urls.map(\.path).joined(separator:"\n")) }
+        } else if !isTextResponderFocused(), model.hasSelection { model.copySelectedFiles() }
         else { NSApp.sendAction(#selector(NSText.copy(_:)), to: nil, from: nil) }
     }
 
     /// Cmd-A: select every result when not editing text; otherwise the standard select-all.
     private func selectAllCommand() {
-        if !isTextResponderFocused(), !model.results.isEmpty { model.selectAllResults() }
+        if !isTextResponderFocused(), model.activeDirectory != nil {
+            NotificationCenter.default.post(name:Notification.Name("local.selectDirectory"),object:nil)
+        } else if !isTextResponderFocused(), !model.results.isEmpty { model.selectAllResults() }
         else { NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: nil) }
     }
 
@@ -777,7 +807,10 @@ private struct OmniCommands: Commands {
     /// In a text field it stays the editor's delete-to-beginning-of-line, so Cmd-Delete while typing
     /// in the search box can never trash files.
     private func moveToTrashCommand() {
-        if !isTextResponderFocused(), model.hasSelection { model.moveSelectedToTrash() }
+        if model.liveDirectory != nil && !isTextResponderFocused() {
+            if model.activeDirectory != nil { model.trashFiles(model.directorySelection) }
+        }
+        else if !isTextResponderFocused(), model.hasSelection { model.moveSelectedToTrash() }
         else { NSApp.sendAction(Selector("deleteToBeginningOfLine:"), to: nil, from: nil) }
     }
 
@@ -816,7 +849,7 @@ private struct ShortcutsView: View {
             ("Results", [
                 ("Open", ["\u{21A9}", "\u{2318}O"]),
                 ("Quick Look", ["Space", "\u{2318}Y"]),
-                ("Show in Finder", ["\u{21E7}\u{2318}R"]),
+                (BrowserText.reveal, ["\u{21E7}\u{2318}R"]),
                 ("Copy", ["\u{2318}C"]),
                 ("Copy Path", ["\u{2325}\u{2318}C"]),
                 ("Select All", ["\u{2318}A"]),

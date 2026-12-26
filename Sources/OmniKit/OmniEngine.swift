@@ -110,7 +110,7 @@ public enum ModelLocator {
         }
         let fm = FileManager.default
         if let appSup = try? fm.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: false) {
-            out.append(appSup.appendingPathComponent("Omni/model"))
+            out.append(appSup.appendingPathComponent("AI Finder & Spotlight/model"))
         }
         return out
     }
@@ -137,7 +137,7 @@ public enum ModelLocator {
         let fm = FileManager.default
         var dirs: [URL] = []
         if let appSup = try? fm.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: false) {
-            dirs.append(appSup.appendingPathComponent("Omni/\(ModelDownloader.installName(for: model))"))
+            dirs.append(appSup.appendingPathComponent("AI Finder & Spotlight/\(ModelDownloader.installName(for: model))"))
         }
         if ownOnly { return firstWithWeights(dirs.filter { EmbeddingModel.read(modelDir: $0) == model }) }
         #if DEBUG
@@ -539,7 +539,7 @@ public final class OmniEngine: Embedder, @unchecked Sendable {
     /// Beside the models: the compiled Neural Engine programs, rebuilt when their weights change.
     public static var defaultANECache: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Omni/ane", isDirectory: true)
+            .appendingPathComponent("AI Finder & Spotlight/ane", isDirectory: true)
     }
 
     /// Build an engine whose media (image/audio/video) embedding path is verified NaN-free.
@@ -762,7 +762,7 @@ public final class OmniEngine: Embedder, @unchecked Sendable {
     /// Convenience initializer that locates the model automatically.
     public static func load() async throws -> OmniEngine {
         guard let dir = ModelLocator.resolve() else {
-            throw OmniError.model("no model found. Set OMNI_MODEL_DIR or install to ~/Library/Application Support/Omni/model")
+            throw OmniError.model("no model found. Set OMNI_MODEL_DIR or install to ~/Library/Application Support/AI Finder & Spotlight/model")
         }
         return try await OmniEngine.loadValidated(modelDir: dir)
     }

@@ -123,7 +123,7 @@ final class LinkController {
         guard !AppModel.isolatedByLaunchArgument,
               let base = try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
                                                       appropriateFor: nil, create: false) else { return nil }
-        return base.appendingPathComponent("Omni/link", isDirectory: true)
+        return base.appendingPathComponent("AI Finder & Spotlight/link", isDirectory: true)
     }
 
     static var configuredPort: UInt16 {

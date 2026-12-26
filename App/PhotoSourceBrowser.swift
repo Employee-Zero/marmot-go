@@ -94,14 +94,15 @@ struct PhotoSourceBrowser: View {
                     VStack(spacing: 6) {
                         Thumbnail(path: hit.path, side: 96, corner: Design.cornerSmall)
                             .galleryTile(selected == hit.path)
-                        Text((hit.path as NSString).lastPathComponent)
-                            .font(.caption).lineLimit(2).multilineTextAlignment(.center)
+                        Text((hit.path as NSString).lastPathComponent).readingFont()
+                            .lineLimit(2).truncationMode(.middle).help((hit.path as NSString).lastPathComponent).multilineTextAlignment(.center)
                             .galleryName(selected == hit.path)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(1)
                     .contentShape(.rect)
                     .fileDragSource { select(hit.path); return [hit.path] }   // see FileDrag
+                    .reportResultFrame(hit.path, in:"orbit.viewport",view:"grid")
                     .onTapGesture(count: 2) { PhotoActions.open(hit.path) }
                     .simultaneousGesture(TapGesture().onEnded { select(hit.path) })
                     .contextMenu { menu(hit) }
@@ -113,6 +114,7 @@ struct PhotoSourceBrowser: View {
             }
             .padding(14)
         }
+        .modifier(ClearBrowserBlank(table:false) { selected = nil })
         .onChange(of: selected) { _, p in
             if let p { withAnimation(.easeOut(duration: 0.12)) { proxy.scrollTo(p) } }
         }
@@ -141,13 +143,13 @@ struct PhotoSourceBrowser: View {
                 HStack(spacing: 0) {
                     Thumbnail(path: hit.path, side: BrowserMetrics.icon, corner: 3)
                         .padding(.trailing, BrowserMetrics.iconGap)
-                    Text((hit.path as NSString).lastPathComponent)
+                    Text((hit.path as NSString).lastPathComponent).readingFont()
                         .lineLimit(1).truncationMode(.middle)
                         .foregroundStyle(lit ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
                     Spacer(minLength: 8)
                     ForEach(Self.columns) { col in
                         cell(col, hit)
-                            .font(.callout.monospacedDigit())
+                            .readingFont(12).monospacedDigit()
                             .foregroundStyle(lit ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
                             .lineLimit(1)
                             .modifier(ColumnSlot(col: col, alignment: col.alignment))
@@ -172,6 +174,7 @@ struct PhotoSourceBrowser: View {
             // Arrow keys, since the List no longer owns the selection.
             .onChange(of: selected) { _, p in if let p { proxy.scrollTo(p) } }
             .environment(\.defaultMinListRowHeight, BrowserMetrics.rowHeight)
+            .modifier(ClearBrowserBlank(table:true) { selected = nil })
             .modifier(SoftTopScrollEdge(underHeader: true))
             .alternatingRowBackgrounds()
             .listStyle(.inset)

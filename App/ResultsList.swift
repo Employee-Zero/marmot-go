@@ -241,7 +241,7 @@ struct ResultsList<Footer: View>: View {
                         }
                         .id(hit.path)
                     }
-                    footer
+                    footer.reportResultFrame("omni:footer", in: marqueeSpace, view: "list")
                 }
                 .padding(.horizontal, Design.gapLarge)
                 .padding(.vertical, 8)
@@ -453,7 +453,7 @@ struct ResultsList<Footer: View>: View {
                     if abs(w - gridWidth) > 0.5 { gridWidth = w }
                 }
                 .padding(Design.gapLarge)
-                footer
+                footer.reportResultFrame("omni:footer", in: marqueeSpace, view: "grid")
             }
             // Keys: ContentKeyMonitor on the body, moving by the columns the grid really has.
             .modifier(SoftTopScrollEdge())
@@ -493,7 +493,7 @@ struct ResultsList<Footer: View>: View {
         // menu reads consistently (a half-iconed menu looks broken). On macOS 14/15 the system renders
         // these Labels text-only, so this degrades cleanly. Symbols track Finder's conventions.
         if count > 1, model.selectedPaths.contains(path) {
-            Button { model.openSelected() } label: { Label("Open", systemImage: "arrow.up.forward.app") }
+            Button { model.openSelected() } label: { Label(BrowserText.label("打开","Open"), systemImage: "arrow.up.forward.app") }
                 .keyboardShortcut("o", modifiers: .command)
             // The whole selection, in result order, each file its own tab in the workspace. Absent
             // when nothing in the selection is a PDF or an image.
@@ -512,23 +512,23 @@ struct ResultsList<Footer: View>: View {
             }
             if model.canGenerateTags, selectionHasMedia {
                 Divider()
-                Button { model.requestTags(Array(model.selectedPaths)) } label: { Label("Generate Tags", systemImage: "tag") }
+                Button { model.requestTags(Array(model.selectedPaths)) } label: { Label(BrowserText.label("生成标签","Generate Tags"), systemImage: "tag") }
             }
             Divider()
             Button { model.revealSelected() } label: { Label(PhotoActions.revealTitle(paths: model.selectionOrdered), systemImage: "folder") }
                 .keyboardShortcut("r", modifiers: [.command, .shift])
-            Button { model.copySelectedPaths() } label: { Label("Copy \(count) Paths", systemImage: "doc.on.doc") }
+            Button { model.copySelectedPaths() } label: { Label(BrowserText.label("拷贝 \(count) 个路径","Copy \(count) Paths"), systemImage: "doc.on.doc") }
                 .keyboardShortcut("c", modifiers: [.command, .option])
             // Native macOS share picker (AirDrop, Mail, Messages, ...) over the whole selection.
             // A shot of the screen history has no file for a ShareLink to hold: the picker, which
             // writes them out when it opens.
             if model.selectedPaths.contains(where: ResultPath.isShot) {
-                Button { SelectionShare.present(model.selectedURLsOrdered) } label: { Label("Share\u{2026}", systemImage: "square.and.arrow.up") }
+                Button { SelectionShare.present(model.selectedURLsOrdered) } label: { Label(BrowserText.label("共享…","Share\u{2026}"), systemImage: "square.and.arrow.up") }
             } else {
-                ShareLink(items: model.selectedURLsOrdered) { Label("Share\u{2026}", systemImage: "square.and.arrow.up") }
+                ShareLink(items: model.selectedURLsOrdered) { Label(BrowserText.label("共享…","Share\u{2026}"), systemImage: "square.and.arrow.up") }
             }
             Divider()
-            Button { model.selectAllResults() } label: { Label("Select All", systemImage: "checkmark.circle") }
+            Button { model.selectAllResults() } label: { Label(BrowserText.label("全选","Select All"), systemImage: "checkmark.circle") }
                 .keyboardShortcut("a", modifiers: .command)
             Divider()
             if model.menuSelection.removal != .none {
@@ -543,11 +543,11 @@ struct ResultsList<Footer: View>: View {
             let stack = model.groups.first(where: { $0.id == path && $0.isStack })
             if let group = stack {
                 Button { toggleStack(group.id) } label: {
-                    Label("\(model.expandedStacks.contains(group.id) ? "Hide" : "Show") \(group.reason.counted(group.count - 1))",
+                    Label("\(model.expandedStacks.contains(group.id) ? BrowserText.label("隐藏","Hide") : BrowserText.label("显示","Show")) \(group.reason.counted(group.count - 1))",
                           systemImage: "square.stack.3d.down.right")
                 }
                 Button { model.selectPaths(group.paths) } label: {
-                    Label("Select All \(group.count)", systemImage: "checkmark.circle")
+                    Label(BrowserText.label("全选 \(group.count) 项","Select All \(group.count)"), systemImage: "checkmark.circle")
                 }
                 Divider()
             }
@@ -563,7 +563,7 @@ struct ResultsList<Footer: View>: View {
                     switch model.viewMode {
                     case .list:
                         Button { toggle(path) } label: {
-                            Label(expanded.contains(path) ? "Hide Matching Passages" : "Show Matching Passages",
+                            Label(expanded.contains(path) ? BrowserText.label("隐藏匹配段落","Hide Matching Passages") : BrowserText.label("显示匹配段落","Show Matching Passages"),
                                   systemImage: "text.alignleft")
                         }
                     case .grid:
@@ -584,7 +584,7 @@ struct ResultsList<Footer: View>: View {
                                 if let ranked { passagesCache[path] = ranked }
                                 passagesPopover = path
                             }
-                        } label: { Label("Show Matching Passages", systemImage: "text.alignleft") }
+                        } label: { Label(BrowserText.label("显示匹配段落","Show Matching Passages"), systemImage: "text.alignleft") }
                     }
                 }
             }
@@ -726,7 +726,7 @@ struct ResultRow: View {
                 .padding(.trailing, BrowserMetrics.iconGap)
                 .fileDragSource { [model, path = hit.path] in model.dragPaths(for: path) }
             HStack(spacing: 4) {
-                Text(fileName).lineLimit(1).truncationMode(ResultPath.showsShot(hit.path) ? .tail : .middle)
+                Text(fileName).readingFont().lineLimit(1).truncationMode(.middle)
                     .fileDragSource { [model, path = hit.path] in model.dragPaths(for: path) }
                 CloudBadge(path: hit.path)
                 if let peer = RemotePath.peer(of: hit.path) {
@@ -740,7 +740,7 @@ struct ResultRow: View {
             .frame(minWidth: Self.nameMinWidth, maxWidth: .infinity, alignment: .leading)
             ForEach(columns) { col in
                 cell(col)
-                    .font(.callout.monospacedDigit())
+                    .readingFont(12).monospacedDigit()
                     .foregroundStyle(emphasized ? AnyShapeStyle(Color(nsColor: .alternateSelectedControlTextColor)) : AnyShapeStyle(.secondary))
                     .lineLimit(1)
                     .modifier(ColumnSlot(col: col, alignment: col.alignment))
@@ -994,10 +994,10 @@ struct ResultGridItem: View {
             // selection capsule - reservesSpace on the Text itself would stretch the capsule over the
             // empty reserved line. Top-aligned, like Finder: the name starts right under the icon.
             ZStack(alignment: .top) {
-                Text(verbatim: "X\nX").font(.caption).padding(.vertical, 1).hidden()
+                Text(verbatim: "X\nX").readingFont().padding(.vertical, 1).hidden()
                 // Finder's icon view: the cloud mark follows the name, inside its capsule.
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text(fileName).font(.caption).lineLimit(2)
+                    Text(fileName).readingFont().lineLimit(2).truncationMode(.middle).help(fileName)
                         .multilineTextAlignment(.center)
                     CloudBadge(path: hit.path, tint: selected && controlActive == .key
                                ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
@@ -1014,18 +1014,18 @@ struct ResultGridItem: View {
             // was the one view where tagging produced nothing visible. Same reserve-the-line trick as
             // the name above, so cells without a snippet keep the row's thumbnails aligned.
             ZStack {
-                Text(verbatim: "0").font(.caption2).hidden()
+                Text(verbatim: "0").readingFont().hidden()
                 if !hit.snippet.isEmpty, hit.snippet != fileName {
-                    Text(hit.snippet).font(.caption2).foregroundStyle(.secondary)
+                    Text(hit.snippet).readingFont().foregroundStyle(.secondary)
                         .lineLimit(1).truncationMode(.tail)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: 150)
                 }
             }
             ZStack {
-                Text(verbatim: "0").font(.caption2).hidden()
+                Text(verbatim: "0").readingFont().hidden()
                 MediaInfoLabel(path: hit.path, kind: hit.fileKind, width: hit.width, height: hit.height, duration: hit.duration, separator: false)
-                    .font(.caption2).foregroundStyle(.tertiary)
+                    .readingFont().foregroundStyle(.tertiary)
             }
         }
         .padding(8)
@@ -1048,7 +1048,10 @@ struct ResultGridItem: View {
 extension ResultGroup.Reason {
     /// "3 Copies", or "3 Similar Files": what is not byte for byte the same is not a copy, least of all
     /// on the way to the Trash.
-    func counted(_ n: Int) -> String { self == .exact ? "\(n) \(n == 1 ? "Copy" : "Copies")" : "\(n) Similar File\(n == 1 ? "" : "s")" }
+    func counted(_ n: Int) -> String {
+        if BrowserText.chinese { return self == .exact ? "\(n) 个副本" : "\(n) 个相似文件" }
+        return self == .exact ? "\(n) \(n == 1 ? "Copy" : "Copies")" : "\(n) Similar File\(n == 1 ? "" : "s")"
+    }
 }
 
 /// The count control on a stacked row: "3 copies" / "3 similar", clickable to open the stack.
@@ -1059,7 +1062,7 @@ extension ResultRow {
         Button { onToggleStack?() } label: {
             HStack(spacing: 3) {
                 Image(systemName: stackOpen ? "chevron.down" : "square.stack.3d.down.right.fill")
-                    .font(.caption2)
+                    .readingFont()
                 Text(stack.reason == .exact ? "\(stack.count) copies" : "\(stack.count) similar")
                     .font(.caption).monospacedDigit()
             }
@@ -1216,7 +1219,7 @@ private func scoreText(_ score: Float) -> String { String(format: "%.0f%%", max(
 
 private struct ResultFramesKey: EnvironmentKey { static let defaultValue: ResultFrames? = nil }
 
-private extension EnvironmentValues {
+extension EnvironmentValues {
     var resultFrames: ResultFrames? {
         get { self[ResultFramesKey.self] }
         set { self[ResultFramesKey.self] = newValue }
@@ -1263,7 +1266,7 @@ private struct ResultClick: ViewModifier {
     }
 }
 
-private extension View {
+extension View {
     /// Replaces `onTapGesture` on a result row. See `ResultClick`.
     func resultClick(_ action: @escaping () -> Void) -> some View { modifier(ResultClick(action: action)) }
 
@@ -1309,6 +1312,10 @@ private struct MarqueeSelect: ViewModifier {
             // Applied to the content, so it reaches the rows inside it.
             .environment(\.resultFrames, box)
             .coordinateSpace(name: space)
+            .background(BrowserBlankClick(frames:box,table:false) {
+                if !model.selectedPaths.isEmpty || model.selection != nil { model.applyMarqueeSelection([]) }
+                else { model.closeFromBlankSpace() }
+            })
             .overlay(alignment: .topLeading) {
                 if let rect {
                     // The native macOS rubber-band is a NEUTRAL translucent grey, not the accent: a
@@ -1343,7 +1350,7 @@ private struct MarqueeSelect: ViewModifier {
                     .onChanged { [box] v in
                         guard !FileDrag.isActive else { return }
                         let r = Self.band(v)
-                        let hit = Set(box.frames.compactMap { $0.value.intersects(r) ? $0.key : nil })
+                        let hit = Set(box.frames.compactMap { $0.key != "omni:footer" && $0.value.intersects(r) ? $0.key : nil })
                         model.applyMarqueeSelection(box.base.union(hit))
                     }
             )

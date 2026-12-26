@@ -43,7 +43,7 @@ final class RemoteFiles: @unchecked Sendable {
             return index.deletingLastPathComponent().appendingPathComponent("linked-cache", isDirectory: true)
         }
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first!
-        return caches.appendingPathComponent(Bundle.main.bundleIdentifier ?? "io.hanxiao.omni", isDirectory: true)
+        return caches.appendingPathComponent(Bundle.main.bundleIdentifier ?? "app.aifinderspotlight.mac", isDirectory: true)
             .appendingPathComponent("Linked", isDirectory: true)
     }()
     static let cacheLimit: Int64 = 4 << 30

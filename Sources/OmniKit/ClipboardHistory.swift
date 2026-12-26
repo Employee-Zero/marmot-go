@@ -32,7 +32,7 @@ public final class ClipboardHistory: @unchecked Sendable {
     public static let maxTextBytes = FileExtractor.maxTextBytes
     /// Images larger than this are not stored.
     public static let maxImageBytes = 50_000_000
-    static let digestAttribute = "io.hanxiao.omni.clip"
+    static let digestAttribute = "app.aifinderspotlight.mac.clip"
 
     public init(directory: URL) { self.directory = directory }
 
@@ -42,7 +42,7 @@ public final class ClipboardHistory: @unchecked Sendable {
     /// managers set the concealed type on a copied secret, and transient or generated items are
     /// by definition not something the user copied to keep.
     /// Marks a copy Omni made itself (see OmniPasteboard in the app).
-    public static let ownType = "io.hanxiao.omni.own"
+    public static let ownType = "app.aifinderspotlight.mac.own"
 
     public static let skippedTypes: Set<String> = [
         ownType,

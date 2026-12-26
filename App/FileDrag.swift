@@ -101,7 +101,7 @@ final class FileDrag: NSObject, @preconcurrency NSDraggingSource {
     /// while Option-Command is held - AppKit asks again as the modifiers change.
     func draggingSession(_ session: NSDraggingSession,
                          sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
-        guard context == .outsideApplication else { return [] }
+        guard context == .outsideApplication else { return .copy }
         return NSEvent.modifierFlags.isSuperset(of: [.option, .command]) ? [.link] : [.copy, .generic]
     }
 

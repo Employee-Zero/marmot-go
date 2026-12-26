@@ -3,6 +3,13 @@ import CryptoKit
 import Foundation
 import MLX
 
+// Resolve inside the installed application without embedding a build host path.
+extension Bundle {
+    static let module = Bundle.main.resourceURL.flatMap {
+        Bundle(url: $0.appendingPathComponent("Omni_OmniKit.bundle"))
+    } ?? Bundle.main
+}
+
 /// A NEURAL ENGINE PROGRAM, BUILT ON THE USER'S MAC FROM THE WEIGHTS ALREADY THERE. The app ships the
 /// program's graph (Resources/ANE/<name>.mlmodel, ~2 MB) and a recipe (<name>.recipe.json), never its
 /// weights: the weight file is written here from the WeightStore - each blob a tensor as it is, times

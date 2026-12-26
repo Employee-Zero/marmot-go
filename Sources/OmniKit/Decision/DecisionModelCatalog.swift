@@ -28,7 +28,7 @@ public enum DecisionModelCatalog {
     /// Beside the other downloaded models, named as its release assets are.
     public static var installDir: URL? {
         try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-            .appendingPathComponent("Omni/\(build)")
+            .appendingPathComponent("AI Finder & Spotlight/\(build)")
     }
 
     public static func manifest(at dir: URL) throws -> Manifest {

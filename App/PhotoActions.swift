@@ -33,31 +33,29 @@ enum PhotoActions {
     }
 
     /// Reveal a result: "in Photos" for an asset, "in Finder" for a file.
-    static func reveal(_ path: String) {
+    @MainActor static func reveal(_ path: String) {
         if RemotePath.isRemote(path) { NSSound.beep(); return }   // it is on another Mac
         if let ref = PhotoLibrary.Ref(path) { PhotoLibrary.openInPhotos(ref); return }
         if ResultPath.isShot(path) { Task { @MainActor in AppModel.shared?.showScreenshot(path) }; return }
-        NSWorkspace.shared.revealAsync(URL(fileURLWithPath: path))
+        AppModel.shared?.revealInOmni([path])
     }
 
-    /// Reveal a whole selection at once. Assets can only be shown one at a time (Photos takes a
-    /// single asset in its URL), so a mixed selection reveals the files together and then the
-    /// first asset - the closest thing to Finder's behavior that the two apps allow.
-    static func reveal(paths: [String]) {
-        let files = paths.filter { !ResultPath.isVirtual($0) }.map { URL(fileURLWithPath: $0) }
-        if !files.isEmpty { NSWorkspace.shared.activateFileViewerSelecting(files) }
-        if files.isEmpty, let first = paths.first { reveal(first) }
+    /// One window shows the first containing directory, selecting its matching siblings.
+    @MainActor static func reveal(paths: [String]) {
+        let files = paths.filter { $0.hasPrefix("/") }
+        if !files.isEmpty { AppModel.shared?.revealInOmni(files) }
+        else if let first = paths.first { reveal(first) }
     }
 
     /// The menu wording for `path` - "Show in Photos" reads as a lie for a file, and vice versa.
     static func revealTitle(_ path: String) -> String {
-        if PhotoLibrary.isPhotoPath(path) { return "Show in Photos" }
-        return ResultPath.isShot(path) ? "Show in Screenshots" : "Show in Finder"
+        if PhotoLibrary.isPhotoPath(path) { return BrowserText.label("在“照片”中显示","Show in Photos") }
+        return ResultPath.isShot(path) ? BrowserText.label("在截屏中显示","Show in Screenshots") : BrowserText.reveal
     }
 
     /// The wording for a selection: where `reveal(paths:)` takes it. Finder when any of it is a file.
     static func revealTitle(paths: [String]) -> String {
-        guard let first = paths.first, paths.allSatisfy(ResultPath.isVirtual) else { return "Show in Finder" }
+        guard let first = paths.first, paths.allSatisfy(ResultPath.isVirtual) else { return BrowserText.reveal }
         return revealTitle(first)
     }
 

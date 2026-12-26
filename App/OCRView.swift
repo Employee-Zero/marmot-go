@@ -426,7 +426,7 @@ private struct PageThumb: View, Equatable {
             if let url = OCRSession.fileURL(of: page.source) {
                 Divider()
                 Button { PhotoActions.open(url.path) } label: { Label("Open", systemImage: "arrow.up.forward.app") }
-                Button { PhotoActions.reveal(paths: [url.path]) } label: { Label("Show in Finder", systemImage: "folder") }
+                Button { PhotoActions.reveal(paths: [url.path]) } label: { Label(BrowserText.reveal, systemImage: "folder") }
                 Button {
                     OmniPasteboard.copy(url.path)
                 } label: { Label("Copy Path", systemImage: "doc.on.doc") }

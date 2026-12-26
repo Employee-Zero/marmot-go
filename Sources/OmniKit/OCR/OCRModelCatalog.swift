@@ -105,7 +105,7 @@ public enum OCRModelCatalog {
         // Beside the embedding model rather than inside an `ocr/` of its own: one folder holds
         // everything this app has downloaded, which is what someone looking for 4.5 GB expects.
         // Named the same as the release assets, for the same reason.
-        return appSupport.appendingPathComponent("Omni/jina-ocr-v1-\(variant.slug)")
+        return appSupport.appendingPathComponent("AI Finder & Spotlight/jina-ocr-v1-\(variant.slug)")
     }
 
     /// Move an install made under an older name. One rename per variant, and only when there is
@@ -114,7 +114,7 @@ public enum OCRModelCatalog {
         let fm = FileManager.default
         guard let appSupport = try? fm.url(for: .applicationSupportDirectory, in: .userDomainMask,
                                            appropriateFor: nil, create: false) else { return }
-        let omni = appSupport.appendingPathComponent("Omni")
+        let omni = appSupport.appendingPathComponent("AI Finder & Spotlight")
         let legacyRoot = omni.appendingPathComponent("ocr")
         for variant in Variant.allCases {
             guard let to = installDir(for: variant), !fm.fileExists(atPath: to.path) else { continue }

@@ -40,19 +40,19 @@ enum BrowserColumn: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .kind:         return "Kind"
-        case .dateModified: return "Date Modified"
-        case .dateAdded:    return "Date Added"
-        case .dateIndexed:  return "Date Indexed"
-        case .size:         return "Size"
-        case .filesIndexed: return "Files Indexed"
-        case .tags:         return "Tags"
-        case .folder:       return "Folder"
-        case .match:        return "Match"
-        case .excerpt:      return "Excerpt"
-        case .dimensions:   return "Dimensions"
-        case .duration:     return "Duration"
-        case .relevance:    return "Relevance"
+        case .kind:         return BrowserText.label("种类","Kind")
+        case .dateModified: return BrowserText.label("修改日期","Date Modified")
+        case .dateAdded:    return BrowserText.label("添加日期","Date Added")
+        case .dateIndexed:  return BrowserText.label("索引日期","Date Indexed")
+        case .size:         return BrowserText.label("大小","Size")
+        case .filesIndexed: return BrowserText.label("已索引文件数","Files Indexed")
+        case .tags:         return BrowserText.label("标签","Tags")
+        case .folder:       return BrowserText.label("文件夹","Folder")
+        case .match:        return BrowserText.label("匹配项","Match")
+        case .excerpt:      return BrowserText.label("摘要","Excerpt")
+        case .dimensions:   return BrowserText.label("尺寸","Dimensions")
+        case .duration:     return BrowserText.label("时长","Duration")
+        case .relevance:    return BrowserText.label("相关性","Relevance")
         }
     }
 
@@ -276,7 +276,7 @@ struct BrowserHeader<Menu: View>: View {
             // Aligned with the row's name: the icon slot plus its gap, so "Name" sits exactly over
             // the first character of every file name under it.
             Color.clear.frame(width: BrowserMetrics.icon + BrowserMetrics.iconGap, height: 1)
-            cell("Name", target: .name)
+            cell(BrowserText.label("名称","Name"), target: .name)
                 .frame(minWidth: nameMinWidth, maxWidth: .infinity, alignment: .leading)
             ForEach(columns) { col in
                 cell(col.title, target: .column(col))

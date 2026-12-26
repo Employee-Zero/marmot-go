@@ -38,12 +38,48 @@ struct FolderBrowser: View {
         /// because computing one means walking the whole subtree - it does not do that here and
         /// neither do we.
         let size: Int?
+        var added: Date? = nil
         var id: URL { url }
-        var name: String { url.lastPathComponent }
+        var applicationName: String? = nil
+        var name: String { applicationName ?? (isDirectory ? SpecialFolder.name(for: url) : url.lastPathComponent) }
     }
 
     @State private var entries: [Entry] = []
     @State private var loading = true
+    @State private var listingError: String?
+    @State private var request = UUID()
+
+    // Resolve display-only metadata off the main thread once per listing. A single-language
+    // host may otherwise get English names from Launch Services on a Chinese desktop.
+    nonisolated static func applicationLabel(_ url: URL) -> String? {
+        guard url.pathExtension.lowercased() == "app",
+              let metadata = try? url.resourceValues(forKeys: [.isDirectoryKey, .isApplicationKey]),
+              metadata.isDirectory == true, metadata.isApplication == true else { return nil }
+        var label = FileManager.default.displayName(atPath: url.path)
+        if #available(macOS 15.4, *), let bundle = Bundle(url: url) {
+            let languages = Locale.preferredLanguages.map { Locale.Language(identifier: $0) }
+            for key in ["CFBundleDisplayName", "CFBundleName"] {
+                let value = bundle.localizedString(forKey: key, value: nil, table: "InfoPlist", localizations: languages)
+                guard value != key, !value.isEmpty else { continue }
+                label = value
+                break
+            }
+        }
+        if label.lowercased().hasSuffix(".app") { label.removeLast(4) }
+        return label.isEmpty ? url.deletingPathExtension().lastPathComponent : label
+    }
+
+    // Read only this directory. The index supplies extra column values, never membership.
+    nonisolated static func contents(_ folder: URL) throws -> [Entry] {
+        let keys: Set<URLResourceKey> = [.isDirectoryKey, .isPackageKey, .contentModificationDateKey, .addedToDirectoryDateKey, .creationDateKey, .fileSizeKey]
+        let urls = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys), options: .skipsHiddenFiles)
+        return urls.map { url in
+            let info = try? url.resourceValues(forKeys: keys)
+            let dir = (info?.isDirectory ?? url.hasDirectoryPath) && info?.isPackage != true
+            return Entry(url: url, isDirectory: dir, modified: info?.contentModificationDate ?? .distantPast,
+                         kind: dir ? "" : url.pathExtension.lowercased(), size: dir ? nil : info?.fileSize, added: info?.addedToDirectoryDate ?? info?.creationDate ?? info?.contentModificationDate, applicationName: applicationLabel(url))
+        }
+    }
     /// Sampled twice a second by `followProgress`, never read from the model in a row.
     @State private var rowProgress: [String: AppModel.BrowseProgress] = [:]
     /// Indexed-file count per child folder as of the previous listing, and until when each folder
@@ -57,6 +93,7 @@ struct FolderBrowser: View {
     @ObservedObject private var columns = BrowserColumnSettings.shared
     /// Sort lives HERE, not in the toolbar's Sort menu: that menu governs search RESULTS, which
     /// are ranked by relevance and have no header to click. A Finder window sorts by its columns.
+    @AppStorage("local.directorySort") private var orders = Data()
     @State private var sort: BrowserSort = .name
     @State private var ascending = true
     /// The folder the sort was last set up for. The clipboard history opens newest first, which
@@ -73,7 +110,7 @@ struct FolderBrowser: View {
     @State private var rowCellsMaxX: CGFloat = 0
     /// The width the gallery's grid is laid out in; see `GridColumns`.
     @State private var gridWidth: CGFloat = 0
-    private static let gridMin: CGFloat = 108, gridSpacing: CGFloat = 14
+    private static let gridMin: CGFloat = 88, gridSpacing: CGFloat = 8
 
     private var keyNav: KeyNav? {
         let rows = sorted
@@ -98,32 +135,30 @@ struct FolderBrowser: View {
     /// Folders before files, then the column's order. `.relevance` has no meaning for a directory
     /// listing, so it reads as Name - which is also Finder's default.
     private static func order(_ entries: [Entry], by sort: BrowserSort, ascending: Bool) -> [Entry] {
-        // Folders first, the way Finder's "Keep folders on top" is set by default; the chosen
-        // column decides the rest.
-        entries.sorted { a, b in
-            if a.isDirectory != b.isDirectory { return a.isDirectory }
-            let result: Bool
+        entries.sorted { a,b in
+            if (sort == .name || sort == .column(.kind)) && a.isDirectory != b.isDirectory { return a.isDirectory }
+            func compare<T: Comparable>(_ x:T,_ y:T) -> Int { x == y ? 0 : (x < y ? -1 : 1) }
+            var cmp = 0
             switch sort {
-            // Every row is in the same folder here; the search-only columns are never offered.
-            case .name, .column(.folder), .column(.match), .column(.excerpt), .column(.dimensions),
-                 .column(.duration), .column(.relevance):
-                result = a.name.localizedStandardCompare(b.name) == .orderedAscending
-            case .column(.kind):
-                result = a.kind == b.kind
-                    ? a.name.localizedStandardCompare(b.name) == .orderedAscending
-                    : a.kind < b.kind
-            case .column(.dateModified): result = a.modified < b.modified
-            case .column(.dateAdded):
-                result = (a.firstIndexedAt ?? .distantPast) < (b.firstIndexedAt ?? .distantPast)
-            case .column(.dateIndexed):
-                result = (a.indexedAt ?? .distantPast) < (b.indexedAt ?? .distantPast)
-            case .column(.size):         result = (a.size ?? -1) < (b.size ?? -1)
-            case .column(.filesIndexed): result = a.fileCount < b.fileCount
-            case .column(.tags):
-                result = a.tags.joined(separator: ",") < b.tags.joined(separator: ",")
+            case .column(.kind): cmp = compare(a.url.pathExtension.lowercased(),b.url.pathExtension.lowercased())
+            case .column(.dateModified): cmp = compare(a.modified,b.modified)
+            case .column(.dateAdded): cmp = compare(a.added ?? .distantPast,b.added ?? .distantPast)
+            case .column(.dateIndexed): cmp = compare(a.indexedAt ?? .distantPast,b.indexedAt ?? .distantPast)
+            case .column(.size): cmp = compare(a.size ?? -1,b.size ?? -1)
+            case .column(.filesIndexed): cmp = compare(a.fileCount,b.fileCount)
+            case .column(.tags): cmp = compare(a.tags.joined(),b.tags.joined())
+            default: break
             }
-            return ascending ? result : !result
+            if cmp == 0 { cmp = a.name.localizedStandardCompare(b.name).rawValue }
+            return ascending ? cmp < 0 : cmp > 0
         }
+    }
+
+    private func restoreSort() {
+        let value = DirectorySortMenu.read(orders,folder)
+        sort = BrowserColumn(rawValue:String(value.dropFirst())).map { .column($0) } ?? .name
+        ascending = value.hasPrefix("+")
+        sorted = Self.order(entries,by:sort,ascending:ascending)
     }
 
     var body: some View {
@@ -132,9 +167,8 @@ struct FolderBrowser: View {
                 Spacer(); ProgressView().controlSize(.small); Spacer()
             } else if entries.isEmpty {
                 Spacer()
-                // "Empty folder" would be a lie: the folder on disk may be full, and what is
-                // missing is an INDEX entry for anything in it. Say which.
-                CenteredStatus(symbol: CenteredStatus.moleEmpty, title: "Nothing indexed here", subtitle: "")
+                CenteredStatus(symbol: CenteredStatus.moleEmpty, title: listingError == nil ? BrowserText.ui("Empty folder") : BrowserText.ui("Folder unavailable"), subtitle: listingError ?? "")
+                if listingError != nil { Button("Retry") { Task { await reload() } } }
                 Spacer()
             } else if model.viewMode == .grid {
                 gridBody
@@ -150,7 +184,20 @@ struct FolderBrowser: View {
                                   set: { if $0 != model.previewURL { model.previewURL = $0 } }))
         // Finder's content-view keys, in both layouts: see ContentKeyMonitor.
         .background(ContentKeyMonitor(nav: { keyNav }, isPreviewOpen: { model.previewURL != nil }))
+        .frame(maxWidth:.infinity,maxHeight:.infinity)
+        .contentShape(Rectangle())
+        .contextMenu { if model.liveDirectory == folder { DirectoryMenu(folder:folder) } }
+        .onChange(of: orders) { restoreSort() }
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("local.selectDirectory"))) { _ in
+            if model.activeDirectory == folder { model.selectPaths(sorted.map { $0.url.path }); selected = sorted.first?.url }
+        }
         .task(id: folder) { await reload() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            if !loading { Task { await reload(quiet: true) } }
+        }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didMountNotification)) { _ in
+            if listingError != nil { Task { await reload() } }
+        }
         // Tags and the indexed figures are fetched only while a column shows them, so switching one
         // on has to load it: only Tags did, and folders read 0 until the next reload.
         .onChange(of: columns.visible) { old, now in
@@ -201,7 +248,7 @@ struct FolderBrowser: View {
             // A tap gesture used to swallow the click a binding needs, which is the other reason
             // it was dropped; the single tap is a `simultaneousGesture` now and does not.
             List(sorted, selection: $selected) { entry in
-                let isSelected = selected == entry.url
+                let isSelected = model.selectedPaths.contains(entry.url.path)
                 let lit = isSelected && controlActive == .key
                 HStack(spacing: 0) {
                     // 16pt, Finder's list-view icon size. 18 was a touch larger and, with the row
@@ -219,7 +266,7 @@ struct FolderBrowser: View {
                     }
                     .frame(width: BrowserMetrics.icon, height: BrowserMetrics.icon)
                     .padding(.trailing, BrowserMetrics.iconGap)
-                    Text(entry.name).lineLimit(1).truncationMode(.middle)
+                    Text(entry.name).readingFont().lineLimit(1).truncationMode(.middle)
                         .foregroundStyle(lit ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
                     Spacer(minLength: 8)
                     // Finder's iCloud status, at the trailing edge of the name column.
@@ -241,7 +288,7 @@ struct FolderBrowser: View {
                     }
                     ForEach(columns.visible) { col in
                         cell(col, entry)
-                            .font(.callout.monospacedDigit())
+                            .readingFont(12).monospacedDigit()
                             .foregroundStyle(lit ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
                             .lineLimit(1).truncationMode(.middle)
                             .modifier(ColumnSlot(col: col, alignment: col.alignment))
@@ -266,7 +313,7 @@ struct FolderBrowser: View {
                 // selects one row, so a drag carries the row it starts on.
                 .fileDragSource { select(entry); return [entry.url.path] }
                 .onTapGesture(count: 2) { activate(entry) }
-                .simultaneousGesture(TapGesture().onEnded { select(entry) })
+                .simultaneousGesture(TapGesture().onEnded { clicked(entry) })
                 .contextMenu { menu(entry) }
                 .tag(entry.url)
                 // Finder's list draws no rules between rows, and a folder listing is not a table.
@@ -293,6 +340,7 @@ struct FolderBrowser: View {
             // to it either.
             .onChange(of: selected) { _, url in if let url { proxy.scrollTo(url) } }
             .environment(\.defaultMinListRowHeight, BrowserMetrics.rowHeight)
+            .modifier(ClearBrowserBlank(table:true) { selected = nil })
             .modifier(SoftTopScrollEdge(underHeader: true))
             .alternatingRowBackgrounds()
             // INSET, for the right-click highlight - see the note on `listCore` above, which is
@@ -310,7 +358,8 @@ struct FolderBrowser: View {
     /// A header click, as Finder does it: sort by that column, or reverse it if it already is.
     /// Right-click on the header chooses the columns (`columnMenu`).
     private func clickHeader(_ target: BrowserSort) {
-        if sort == target { ascending.toggle() } else { sort = target; ascending = true }
+        if sort == target { ascending.toggle() } else { sort = target; ascending = target == .name || target == .column(.kind) }
+        orders = DirectorySortMenu.write(orders,folder,sort,ascending)
         sorted = Self.order(entries, by: sort, ascending: ascending)
     }
 
@@ -333,11 +382,11 @@ struct FolderBrowser: View {
     @ViewBuilder private func cell(_ col: BrowserColumn, _ e: Entry) -> some View {
         switch col {
         case .kind:
-            Text(e.isDirectory ? "Folder" : (FileKind(rawValue: e.kind)?.singular ?? "--"))
+            Text(e.isDirectory ? BrowserText.ui("Folder") : (FileKind(rawValue: e.kind)?.singular ?? e.url.pathExtension.uppercased()))
         case .dateModified:
-            Text(e.isDirectory ? "--" : e.modified.formatted(date: .abbreviated, time: .shortened))
+            Text(e.modified == .distantPast ? "--" : e.modified.formatted(date: .abbreviated, time: .shortened))
         case .dateAdded:
-            Text(e.firstIndexedAt.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "--")
+            Text(e.added.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "--")
         case .dateIndexed:
             Text(e.indexedAt.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "--")
         case .size:
@@ -359,7 +408,7 @@ struct FolderBrowser: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: Self.gridMin), spacing: Self.gridSpacing)],
                       spacing: Self.gridSpacing) {
                 ForEach(sorted) { entry in
-                    let isSelected = selected == entry.url
+                    let isSelected = model.selectedPaths.contains(entry.url.path)
                     VStack(spacing: 6) {
                         galleryIcon(entry)
                             // Same indicator as the list, badged on the icon's trailing corner -
@@ -375,7 +424,7 @@ struct FolderBrowser: View {
                             }
                             .galleryTile(isSelected)
                         HStack(alignment: .firstTextBaseline, spacing: 3) {
-                            Text(entry.name).font(.caption).lineLimit(2)
+                            Text(entry.name).readingFont().lineLimit(2).truncationMode(.middle).help(entry.name)
                                 .multilineTextAlignment(.center)
                             if !entry.isDirectory { CloudBadge(path: entry.url.path) }
                         }
@@ -390,8 +439,9 @@ struct FolderBrowser: View {
                     .padding(6)
                     .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     .fileDragSource { select(entry); return [entry.url.path] }
+                    .reportResultFrame(entry.url.path, in:"orbit.viewport",view:"grid")
                     .onTapGesture(count: 2) { activate(entry) }
-                    .simultaneousGesture(TapGesture().onEnded { select(entry) })
+                    .simultaneousGesture(TapGesture().onEnded { clicked(entry) })
                     .contextMenu { menu(entry) }
                     .id(entry.url)
                 }
@@ -401,6 +451,7 @@ struct FolderBrowser: View {
             }
             .padding(14)
         }
+        .modifier(ClearBrowserBlank(table:false) { selected = nil })
         .onChange(of: selected) { _, url in
             if let url { withAnimation(.easeOut(duration: 0.12)) { proxy.scrollTo(url) } }
         }
@@ -413,17 +464,32 @@ struct FolderBrowser: View {
     /// files. A FOLDER keeps its own menu: folders never appear in search results, and descending,
     /// scoping a search and visualizing an embedding subtree have no counterpart there.
     @ViewBuilder private func menu(_ entry: Entry) -> some View {
-        if entry.isDirectory {
-            FolderMenuItems(url: entry.url)
-        } else {
-            FileMenuItems(path: entry.url.path, kind: entry.kind)
-        }
+        if model.liveDirectory == folder {
+            DirectoryMenu(folder:folder,item:entry.url,directory:entry.isDirectory)
+            Divider()
+            Menu(BrowserText.label("索引","Index")) {
+                if entry.isDirectory { FolderMenuItems(url:entry.url) }
+                else { FileMenuItems(path:entry.url.path,kind:entry.kind) }
+            }
+        } else if entry.isDirectory { FolderMenuItems(url:entry.url) }
+        else { FileMenuItems(path:entry.url.path,kind:entry.kind) }
     }
 
     /// Selection is BOTH local and in the model. Local drives this list's own highlight; the model
     /// is what every selection-driven action in the app already reads - Share in the toolbar, the
     /// File menu, Quick Look - so without this half of it a browsed file could be clicked but not
     /// acted on from anywhere outside this view.
+    private func clicked(_ entry: Entry) {
+        let flags = NSEvent.modifierFlags
+        ContentKeyMonitor.takeKeyboard()
+        if flags.contains(.command) {
+            model.toggleSelection(entry.url.path)
+            selected = sorted.first { $0.url.path == model.selection }?.url
+        } else if flags.contains(.shift), let anchor = selected, let a = sorted.firstIndex(where: { $0.url == anchor }), let b = sorted.firstIndex(where: { $0.url == entry.url }) {
+            model.selectPaths(sorted[min(a,b)...max(a,b)].map { $0.url.path })
+        } else { select(entry) }
+    }
+
     private func select(_ entry: Entry) {
         ContentKeyMonitor.takeKeyboard()
         selected = entry.url
@@ -549,51 +615,47 @@ struct FolderBrowser: View {
     /// `quiet` skips the loading flag: a background refresh must not flash the spinner over a
     /// listing that is already on screen.
     private func reload(quiet: Bool = false) async {
-        if !quiet { loading = true }
+        guard folder == model.filterFolder else { return }
+        let token = UUID()
+        request = token
+        if !quiet { loading = true; setEntries([]) }
         if sortFolder != folder {
             let clip = AppModel.clipboardDirectory
             if folder == clip { sort = .name; ascending = false }
-            else if sortFolder == clip { sort = .name; ascending = true }
+            else { restoreSort() }
             sortFolder = folder
         }
         let url = folder
-        // Membership AND the column facts come from the INDEX: this is a browser inside a search
-        // app, and listing files it cannot find, rank or preview promises more than the index can
-        // answer for.
-        // THE LISTING FIRST, THE SUBFOLDER COUNTS SECOND. The listing is proportional to this
-        // folder's own children; `folderAggregates` walks the whole SUBTREE beneath it, which is
-        // 5-50x more on the same folder (measured on the real index: 0.2-11 ms to list, 15-52 ms
-        // to count) and unbounded on a root. Splitting them puts rows on screen at the cost of the
-        // cheap half.
-        //
-        // Both halves ride the store's read-only connection, so neither waits on the indexer.
-        // ASKED OF THE MODEL. `folder` is a let on this view value, so `url == folder` compared it
-        // with itself and could never see a faster click: a slow listing landed over the new folder.
-        let children = await model.indexedChildrenDetailed(of: url, aggregates: false)
-        guard url == model.filterFolder else { return }        // a faster click already moved us on
-        // A quiet reload lists the same folders again: they keep the figures they have until the
-        // counts below arrive. Written as 0 here, every folder read 0 for as long as the counts took
-        // (2.4 s on a large root), and sorted by Files Indexed the rows jumped and jumped back.
-        let known = quiet ? Dictionary(entries.filter(\.isDirectory).map { ($0.url.path, $0) }, uniquingKeysWith: { a, _ in a }) : [:]
-        var tagsByPath: [String: [String]] = [:]
-        if columns.isOn(.tags) {
-            tagsByPath = await model.tags(inFolder: url)
-            guard url == model.filterFolder else { return }
+        let listing = await Task.detached(priority: .userInitiated) { Result { try Self.contents(url) } }.value
+        guard request == token, url == model.filterFolder else { return }
+        guard case .success(var live) = listing else {
+            if case .failure(let error) = listing { listingError = error.localizedDescription }
+            setEntries([]); loading = false; model.browsingFolderShown = url
+            return
         }
-        setEntries(children.map { c in
-            // `isDirectory:` given: the plain initialiser stats the path to find out, once per
-            // child, on the main thread, when the listing already says what it is.
-            Entry(url: URL(fileURLWithPath: c.path, isDirectory: c.isDirectory),
-                  isDirectory: c.isDirectory,
-                  modified: Date(timeIntervalSince1970: c.modified),
-                  kind: c.kind,
-                  indexedAt: known[c.path]?.indexedAt ?? (c.indexedAt > 0 ? Date(timeIntervalSince1970: c.indexedAt) : nil),
-                  firstIndexedAt: known[c.path]?.firstIndexedAt
-                      ?? (c.firstIndexedAt > 0 ? Date(timeIntervalSince1970: c.firstIndexedAt) : nil),
-                  fileCount: known[c.path]?.fileCount ?? c.fileCount,
-                  tags: tagsByPath[c.path] ?? [],
-                  size: c.isDirectory ? nil : c.size)
-        })
+        listingError = nil
+        let meta = await model.indexedChildrenDetailed(of: url, aggregates: false)
+        let indexed = Dictionary(meta.map { ($0.path, $0) }, uniquingKeysWith: { a, _ in a })
+        let tags = columns.isOn(.tags) ? await model.tags(inFolder: url) : [:]
+        guard request == token, url == model.filterFolder else { return }
+        for i in live.indices {
+            let path = live[i].url.path
+            live[i].tags = tags[path] ?? []
+            guard let c = indexed[path] else { continue }
+            live[i].kind = c.kind
+            if c.indexedAt > 0 { live[i].indexedAt = Date(timeIntervalSince1970: c.indexedAt) }
+            if c.firstIndexedAt > 0 { live[i].firstIndexedAt = Date(timeIntervalSince1970: c.firstIndexedAt) }
+            live[i].fileCount = c.fileCount
+        }
+        if !model.selectedPaths.isEmpty {
+            let retained = live.map { $0.url.path }.filter { model.selectedPaths.contains($0) }
+            if retained.count < model.selectedPaths.count {
+                if retained.isEmpty { model.applyMarqueeSelection([]); selected = nil } else { model.selectPaths(retained) }
+            }
+        }
+        let reveal = model.pendingReveal
+        model.pendingReveal = []
+        setEntries(live)
         // NOT noteGrowth() HERE. This pass carries fileCount 0 for every folder - the counts are
         // the expensive half, fetched below - so comparing it against the previous listing's real
         // numbers makes every folder look like it grew the moment they arrive, and the whole
@@ -601,7 +663,20 @@ struct FolderBrowser: View {
         // real, so it runs at the end of phase two.
         // The rows for THIS folder are now the ones on screen, so the toolbar may rename itself.
         model.browsingFolderShown = url
-        if !quiet { loading = false }
+        loading = false
+        if !reveal.isEmpty {
+            let byPath = Dictionary(live.map { ($0.url.path, $0.url) }, uniquingKeysWith: { first, _ in first })
+            let targets = reveal.compactMap { byPath[$0] }
+            selected = nil
+            // Wait until the list/grid and its scroll reader have mounted.
+            DispatchQueue.main.async {
+                guard request == token, model.liveDirectory == url || model.filterFolder == url else { return }
+                if let first = targets.first {
+                    model.selectPaths(targets.map { $0.path })
+                    selected = first
+                } else { NSSound.beep() }
+            }
+        }
 
         // Now the expensive half, only if the column that shows it is actually on. A superseded
         // folder drops out here as well: the walk still runs (it is already on the store queue),
@@ -616,7 +691,7 @@ struct FolderBrowser: View {
             return
         }
         let counts = await model.folderCounts(under: url)
-        guard url == model.filterFolder, !counts.isEmpty else { return }
+        guard request == token, url == model.filterFolder, !counts.isEmpty else { return }
         // On a copy, assigned once. Writing `entries[i]` on the @State array copied the whole
         // listing for every folder in it.
         var next = entries

@@ -107,8 +107,8 @@ struct RecentsBrowser: View {
                         Thumbnail(path: item.path, side: 96, corner: Design.cornerSmall)
                             .galleryTile(selected == item.path)
                         HStack(alignment: .firstTextBaseline, spacing: 3) {
-                            Text((item.path as NSString).lastPathComponent)
-                                .font(.caption).lineLimit(2).multilineTextAlignment(.center)
+                            Text((item.path as NSString).lastPathComponent).readingFont()
+                                .lineLimit(2).truncationMode(.middle).help((item.path as NSString).lastPathComponent).multilineTextAlignment(.center)
                             CloudBadge(path: item.path)
                         }
                         .galleryName(selected == item.path)
@@ -118,6 +118,7 @@ struct RecentsBrowser: View {
                     .contentShape(.rect)
                     .help(item.path)
                     .fileDragSource { select(item.path); return [item.path] }   // see FileDrag
+                    .reportResultFrame(item.path, in:"orbit.viewport",view:"grid")
                     .onTapGesture(count: 2) { PhotoActions.open(item.path) }
                     .simultaneousGesture(TapGesture().onEnded { select(item.path) })
                     .contextMenu { FileMenuItems(path: item.path, kind: item.kind) }
@@ -129,6 +130,7 @@ struct RecentsBrowser: View {
             }
             .padding(14)
         }
+        .modifier(ClearBrowserBlank(table:false) { selected = nil })
         .onChange(of: selected) { _, p in
             if let p { withAnimation(.easeOut(duration: 0.12)) { proxy.scrollTo(p) } }
         }
@@ -151,7 +153,7 @@ struct RecentsBrowser: View {
             HStack(spacing: 0) {
                 Thumbnail(path: item.path, side: BrowserMetrics.icon, corner: 3)
                     .padding(.trailing, BrowserMetrics.iconGap)
-                Text((item.path as NSString).lastPathComponent)
+                Text((item.path as NSString).lastPathComponent).readingFont()
                     .lineLimit(1).truncationMode(.middle)
                     .foregroundStyle(lit ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
                 Spacer(minLength: 8)
@@ -159,7 +161,7 @@ struct RecentsBrowser: View {
                     .padding(.trailing, 4)
                 ForEach(Self.columns) { col in
                     cell(col, item)
-                        .font(.callout.monospacedDigit())
+                        .readingFont(12).monospacedDigit()
                         .foregroundStyle(lit ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary))
                         .lineLimit(1)
                         .modifier(ColumnSlot(col: col, alignment: col.alignment))
@@ -184,7 +186,8 @@ struct RecentsBrowser: View {
         }
         .onChange(of: selected) { _, p in if let p { proxy.scrollTo(p) } }
         .environment(\.defaultMinListRowHeight, BrowserMetrics.rowHeight)
-        .modifier(SoftTopScrollEdge(underHeader: true))
+        .modifier(ClearBrowserBlank(table:true) { selected = nil })
+            .modifier(SoftTopScrollEdge(underHeader: true))
         .alternatingRowBackgrounds()
         .listStyle(.inset)
         }

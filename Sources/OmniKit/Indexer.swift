@@ -359,7 +359,7 @@ private final class ReadyBox: @unchecked Sendable {
 /// iCloud refuses while the file has changes it has not uploaded, and a third-party File Provider
 /// (Dropbox, OneDrive) is not an iCloud item and keeps its own eviction policy.
 enum CloudEviction {
-    private static let queue = DispatchQueue(label: "io.hanxiao.omni.evict", qos: .utility)
+    private static let queue = DispatchQueue(label: "app.aifinderspotlight.mac.evict", qos: .utility)
     static func evict(_ url: URL) {
         queue.async {
             do {
@@ -375,7 +375,7 @@ enum CloudEviction {
 
 /// Crawl -> extract -> chunk -> embed -> store, incrementally.
 public final class Indexer: @unchecked Sendable {
-    static let log = Logger(subsystem: "io.hanxiao.omni", category: "indexer")
+    static let log = Logger(subsystem: "app.aifinderspotlight.mac", category: "indexer")
 
     /// A STORE WRITE THAT LOST TO A LOCK IS RETRIED, NOT COUNTED AS A FAILED FILE.
     ///

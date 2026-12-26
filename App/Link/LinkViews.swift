@@ -387,7 +387,8 @@ struct RemoteBrowser: View {
             .listRowInsets(EdgeInsets())
         }
         .environment(\.defaultMinListRowHeight, BrowserMetrics.rowHeight)
-        .modifier(SoftTopScrollEdge(underHeader: true))
+        .modifier(ClearBrowserBlank(table:true) { selected = nil })
+            .modifier(SoftTopScrollEdge(underHeader: true))
         .alternatingRowBackgrounds()
         .listStyle(.inset)
     }

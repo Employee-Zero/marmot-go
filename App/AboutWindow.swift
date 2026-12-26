@@ -5,6 +5,14 @@ import AppKit
 /// window of Omni's own, because here the logo is a control and the system's panel takes none.
 /// Five clicks on it in a row turn developer mode on or off (Han, 2026-12-02); the line under the
 /// icon is that state and nothing else. What the mode shows is in `AppModel.developerMode`.
+@MainActor enum LocalBrand {
+    static let icon: NSImage? = {
+        guard Bundle.main.object(forInfoDictionaryKey:"CFBundleIconFile") as? String == "Orbit.icns",
+              let file = Bundle.main.url(forResource:"Orbit",withExtension:"icns") else { return nil }
+        return NSImage(contentsOf:file)
+    }()
+}
+
 struct AboutView: View {
     @Environment(AppModel.self) private var model: AppModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -22,13 +30,13 @@ struct AboutView: View {
             // VoiceOver and Full Keyboard Access reach it. The mole without its tile, which is
             // lighter at this size than the full app icon.
             Button { model.logoClicked() } label: {
-                Image("Mole")
+                (LocalBrand.icon.map { Image(nsImage:$0) } ?? Image("Mole"))
                     .resizable().interpolation(.high).aspectRatio(contentMode: .fit)
                     .frame(width: Self.logoSide, height: Self.logoSide)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Omni")
+            .accessibilityLabel("AI Finder & Spotlight")
             .accessibilityIdentifier("about.logo")
 
             // Always laid out, so the window does not change size under the pointer on the fifth
@@ -40,7 +48,7 @@ struct AboutView: View {
                 .accessibilityHidden(!model.developerMode)
                 .accessibilityIdentifier("about.developerMode")
 
-            Text("Omni").font(.headline).padding(.top, 6)
+            Text("AI Finder & Spotlight").font(.headline).padding(.top, 6)
             Text("Version \(Self.version)").font(.subheadline).padding(.top, 2)
             Link("hanxiao.io/omni", destination: URL(string: "https://hanxiao.io/omni/")!)
                 .font(.subheadline).padding(.top, 12)
@@ -71,7 +79,7 @@ enum AboutWindow {
         // The system panel's chrome: a bare title bar over the content, close alone enabled.
         win.styleMask = [.titled, .closable, .fullSizeContentView]
         win.hidesOnDeactivate = false   // a panel's default; the system's About stays up
-        win.title = "About Omni"
+        win.title = BrowserText.ui("About AI Finder & Spotlight")
         win.titleVisibility = .hidden
         win.titlebarAppearsTransparent = true
         win.isMovableByWindowBackground = true

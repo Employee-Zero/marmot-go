@@ -28,7 +28,7 @@ import os
 /// change), and the filenames inside are UUIDs with no albums, no dates and no captions. PhotoKit
 /// answers all of that, and answers it the way Photos.app itself would.
 public enum PhotoLibrary {
-    static let log = Logger(subsystem: "io.hanxiao.omni", category: "photos")
+    static let log = Logger(subsystem: "app.aifinderspotlight.mac", category: "photos")
 
     // MARK: - Paths
 

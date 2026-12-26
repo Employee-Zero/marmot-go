@@ -20,7 +20,7 @@ struct ContentView: View {
 
     // Progressive disclosure: only offer search once there is something to search. During model
     // loading, onboarding, and the no-folders state the search field stays hidden (not dimmed).
-    private var showsSearch: Bool { model.phase == .ready && !model.roots.isEmpty }
+    private var searchOrigin: URL? { model.searchSession?.origin }
 
     /// Whether the drawer has anything to show: the search sidebar always does, the page rail only
     /// once a document is open.
@@ -32,6 +32,7 @@ struct ContentView: View {
     /// filters, clear a file query if real text was typed, and schedule the (debounced) search. The
     /// box binds to the RAW typed string; `set` (user edits only) routes here.
     private func handleQueryEdit(_ typed: String) {
+        model.noteQueryEdit(typed)
         if !model.suggestionsAllowed { model.suggestionsAllowed = true }   // this fires only on real keystrokes (the .searchable set:), so arm the dropdown
         // The field holds the SEMANTIC text; finished filters live beside it as chips. A qualifier
         // becomes a chip only once a space ends it - mid-word, `type:i` has to stay editable text
@@ -56,9 +57,16 @@ struct ContentView: View {
         // itself waits for Return (.onSubmit) - kinder to low-end GPUs. Clearing the box always
         // runs (its empty-query path clears the stale results); auto-history records only what
         // actually searched (Return records via onSubmit).
-        let cleared = raw.trimmingCharacters(in: .whitespaces).isEmpty
-        if model.fileQuery == nil, model.instantSearchEnabled || cleared { scheduleSearch() }
-        if model.instantSearchEnabled { scheduleHistoryRecord() }
+        let cleared = raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        if model.fileQuery == nil, !model.awaitingNextQuery, model.instantSearchEnabled || cleared { scheduleSearch() }
+        if cleared {
+            timers.history?.cancel()
+            if model.awaitingNextQuery {
+                timers.search?.cancel()
+                model.search()
+                SearchFieldFocus.retainAfterClear()
+            }
+        } else if model.instantSearchEnabled { scheduleHistoryRecord() }
     }
 
     var body: some View {
@@ -73,19 +81,30 @@ struct ContentView: View {
             // query, and read from this body every keystroke re-ran the whole window - the split
             // view, the results list and each visible row, ~60 ms a character (measured with the
             // stall detector's body counters, 2026-09-22). A modifier re-runs without its content.
-            .modifier(SearchField(onEdit: handleQueryEdit, suggest: searchSuggestions))
+            .background {
+                if !model.usesCenteredSearch && (!showsBrowser || model.ocrMode || model.browserSearchOpen || !model.query.isEmpty) {
+                    Color.clear.frame(width:0,height:0)
+                        .modifier(SearchField(onEdit: handleQueryEdit, suggest: searchSuggestions))
+                }
+            }
             .onSubmit(of: .search) {
                 // In OCR mode Return steps to the next match, Preview's find. In search mode it
                 // finishes the word too: a qualifier typed without a trailing space still becomes
                 // a chip rather than being embedded as prose.
                 if model.ocrMode { ocr.stepMatch(by: 1); return }
                 model.promoteQualifiers()
+                if model.awaitingNextQuery { SearchFieldFocus.retainAfterClear(); return }
                 model.search(); model.recordCurrentSearchToHistory(viaSubmit: true)
             }
             // Escape clears the whole query, not just the text: the chips and filters are the
             // same query, so leaving them behind is what made a "cleared" box still return a
             // filtered, empty result set.
             .onKeyPress(.escape) {
+                if model.browserSearchOpen && !model.ocrMode && model.fileQuery == nil {
+                    if (NSApp.keyWindow?.firstResponder as? NSTextView)?.hasMarkedText() == true { return .ignored }
+                    model.exitBrowserSearch()
+                    return .handled
+                }
                 guard !model.ocrMode, model.hasActiveSearch || !model.searchTokens.isEmpty else { return .ignored }
                 model.clearSearch()
                 return .handled
@@ -129,8 +148,9 @@ struct ContentView: View {
                 DispatchQueue.main.async { if !ocrDrawerWanted { columns = .detailOnly } }
             }
         }
-        // Spotlight-style: put the caret in the search field as soon as the app can search.
-        .onChange(of: showsSearch, initial: true) { _, shows in if shows { focusSearchField() } }
+        .onChange(of: model.ocrMode) { _, on in
+            if on { model.browserSearchOpen = false }
+        }
         // Benchmark progress and the paper result as ONE native sheet on the main window (not a
         // stray floating panel). A single route rather than two `.sheet` modifiers on the same
         // view: stacked sheets race each other on presentation, and the paper run has to hand the
@@ -152,7 +172,7 @@ struct ContentView: View {
         }
     }
 
-    private func focusSearchField() { SearchFieldFocus.focus() }
+
 
     private func presentLinkSheet() {
         if model.activeSheet == .link { model.link.showWindow = false }
@@ -221,7 +241,8 @@ struct ContentView: View {
             // body, every evaluation of the window - two or three per search, for `isResolving`
             // alone - rebuilt the toolbar and AppKit re-laid out its items: ~320 ms of main thread
             // per result set, measured with the toolbar removed. Same fix as `OCRToolbar`.
-            .modifier(SearchToolbar(columns: $columns, browse: browseMode))
+            .readingFont()
+            .modifier(SearchToolbar(columns: $columns, browse: browseMode, onEdit: handleQueryEdit, suggest: searchSuggestions))
             // NO WIDTH WHILE THE DRAWER IS FOLDED. Setting the divider of a folded sidebar unfolds
             // it: OCR mode folds its empty page rail as the wanted width turns to the rail's, and a
             // tuner pass that ran after the fold brought the rail back, the columns following it
@@ -380,10 +401,23 @@ struct ContentView: View {
         // same reason the browsers' column headers are: a scroll view stacked BELOW a sibling does
         // not fill its pane, and on Tahoe that is what stops the scroll edge effect from applying,
         // so results clipped at a hard line instead of blurring under the chrome.
-        contentBody.modifier(TopBar {
-            if let fq = model.fileQuery { FileQueryChip(fileQuery: fq) }
-            else if let scope = model.linkedScope { LinkedScopeChip(scope: scope) }
-            else if showsQualifierBar { QualifierBar() }
+        contentBody.simultaneousGesture(TapGesture().onEnded {
+            if !model.ocrMode && model.browserSearchOpen && !model.hasQuery && model.fileQuery == nil {
+                model.exitBrowserSearch()
+            }
+        }).modifier(TopBar {
+            VStack(spacing:0) {
+                if model.usesCenteredSearch && model.browserSearchOpen && model.fileQuery == nil {
+                    ScopeHints()
+                }
+                if let fq = model.fileQuery { FileQueryChip(fileQuery: fq) }
+                else if let scope = model.linkedScope { LinkedScopeChip(scope: scope) }
+                else if showsQualifierBar { QualifierBar() }
+                if !model.usesCenteredSearch && (model.hasQuery || model.fileQuery != nil || model.awaitingNextQuery) && model.linkedScope == nil &&
+                   model.browsedPhotoSource == nil && !model.filterRecents && !model.literalQuery {
+                    FolderScopeBar(origin: searchOrigin)
+                }
+            }
         })
         // A linked Mac's file on its way to be opened or previewed.
         .overlay(alignment: .bottom) { RemoteFetchStatus() }
@@ -391,7 +425,13 @@ struct ContentView: View {
 
     @ViewBuilder private var contentBody: some View {
         VStack(spacing: 0) {
-            if model.hasListedResults {
+            if model.awaitingNextQuery {
+                VStack(spacing: 9) {
+                    Image(systemName: "magnifyingglass").font(.system(size: 28)).foregroundStyle(.tertiary)
+                    Text(BrowserText.label("输入新的关键词","Type a new search")).readingFont().foregroundStyle(.secondary)
+                    Text(BrowserText.label("按 Esc 退出搜索","Press Esc to end search")).readingFont(11).foregroundStyle(.tertiary)
+                }.frame(maxWidth:.infinity,maxHeight:.infinity).contentShape(Rectangle())
+            } else if model.hasListedResults {
                 // `.equatable()`: see the conformance on ResultsList.
                 ResultsList { ResultsFooter() }.equatable()
             } else if showsClipboardOff {
@@ -425,6 +465,8 @@ struct ContentView: View {
                 FolderMapView(folderName: model.selectedFolderForViz!.lastPathComponent)
             } else {
                 EmptyResults()
+                    .frame(maxWidth:.infinity,maxHeight:.infinity)
+                    .background(Color.clear.contentShape(Rectangle()).onTapGesture { model.closeFromBlankSpace() })
             }
         }
         // Leaving the map releases the folders browsed BEFORE this one. The selected folder's
@@ -441,6 +483,7 @@ struct ContentView: View {
 
     private var showsBrowser: Bool { showsFolderBrowser || showsPhotoBrowser || showsRecents }
     private var browseMode: SearchToolbar.BrowseMode {
+        if model.awaitingNextQuery { return .none }
         if showsRecents { return .recents }
         if showsClipboardOff { return .clipboardOff }
         if showsScreenshotsOff || showsScreenshots { return .screenshots }
@@ -590,25 +633,84 @@ private struct ResultsFooter: View {
 /// A thin bar under the search field showing the qualifiers Omni parsed from the box (or the
 /// literal-mode state), with a one-click toggle to treat the box as plain text instead of filters.
 /// The toolbar search field. See its use in `ContentView.body` for why it is a modifier.
+private struct FolderScopeBar: View {
+    @Environment(AppModel.self) private var model
+    let origin: URL?
+    private var options: [URL] {
+        var seen = Set<String>()
+        let saved = model.historyBookmarks.compactMap(\.favoriteFolder).map { URL(fileURLWithPath:$0,isDirectory:true) }
+        return (saved + model.roots).filter { seen.insert($0.path).inserted }
+    }
+    var body: some View {
+        HStack(spacing:6) {
+            Text(BrowserText.label("搜索范围","Search in")).foregroundStyle(.secondary)
+            option(BrowserText.label("全部索引","All indexed"), nil)
+            if let folder = origin ?? model.filterFolder { option(SpecialFolder.name(for:folder), folder) }
+            if let folder = model.filterFolder, let origin, folder.path != origin.path {
+                option(SpecialFolder.name(for:folder), folder)
+            }
+            Menu {
+                ForEach(options, id:\.path) { url in
+                    Button(SpecialFolder.name(for:url)) { setScope(url) }.help(url.path)
+                }
+                Divider()
+                Button(BrowserText.label("选择文件夹…","Choose Folder…")) {
+                    let panel = NSOpenPanel()
+                    panel.canChooseDirectories = true
+                    panel.canChooseFiles = false
+                    if let window = NSApp.mainWindow {
+                        panel.beginSheetModal(for:window) { response in
+                            if response == .OK, let url = panel.url { setScope(url) }
+                        }
+                    }
+                }
+            } label: { Text(BrowserText.label("其他位置","Other")) }
+            .menuStyle(.borderlessButton).fixedSize()
+            Spacer(minLength:0)
+            Button(model.currentSearchIsBookmarked ? BrowserText.label("取消收藏","Unsave") : BrowserText.label("收藏搜索","Save Search")) {
+                model.toggleBookmarkCurrentSearch()
+            }.disabled(model.awaitingNextQuery)
+        }.font(.system(size:12)).controlSize(.small).padding(.horizontal,14).padding(.vertical,5)
+    }
+    private func setScope(_ url: URL?) {
+        model.enterFolder(url, asSearchScope: true)
+        if model.awaitingNextQuery { SearchFieldFocus.focus() }
+    }
+    private func option(_ title:String, _ url:URL?) -> some View {
+        let active = model.filterFolders.count <= 1 && model.filterFolderNames.isEmpty && model.filterFolder?.path == url?.path
+        return Button { setScope(url) } label: {
+            Text(title).fontWeight(active ? .semibold : .regular).lineLimit(1).truncationMode(.middle)
+                .padding(.horizontal,9).padding(.vertical,3)
+                .background(active ? Color.primary.opacity(0.11) : .clear,in:RoundedRectangle(cornerRadius:5))
+        }.buttonStyle(.plain).help(url?.path ?? title)
+    }
+}
+
 private struct SearchField: ViewModifier {
     @Environment(AppModel.self) private var model
     @Environment(OCRSession.self) private var ocr
     let onEdit: (String) -> Void
     let suggest: (String) -> [ContentView.Suggestion]
 
+    private func hidden(_ token: AppModel.SearchToken) -> Bool {
+        token.key == "in" && !token.negated && model.filterFolders.count == 1 &&
+            token.value == model.filterFolder?.path && model.linkedScope == nil
+    }
+
     func body(content: Content) -> some View {
         content
             .searchable(text: Binding(get: { model.ocrMode ? ocr.find : model.query },
                                       set: { if model.ocrMode { ocr.find = $0 } else { onEdit($0) } }),
-                        tokens: Binding(get: { model.ocrMode ? [] : model.searchTokens },
-                                        set: { if !model.ocrMode { model.setSearchTokens($0) } }),
+                        tokens: Binding(get: { model.ocrMode ? [] : model.searchTokens.filter { !hidden($0) } },
+                                        set: { if !model.ocrMode { model.setSearchTokens(model.searchTokens.filter(hidden) + $0) } }),
                         placement: .toolbar,
-                        prompt: model.ocrMode ? "Find in document" : "Search by meaning") { token in
+                        prompt: model.ocrMode ? "Find in document" : (BrowserText.chinese ? "搜索" : "Search")) { token in
                 // Text, not Label: a token chip renders its title only on macOS, so an icon here
                 // is carried and then thrown away.
                 Text(token.label)
             }
             .searchSuggestions { QuerySuggestions(suggest: suggest) }
+            .font(.system(size: 13))
     }
 }
 
@@ -930,7 +1032,9 @@ struct SearchWaysPrompt: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            StatusGlyph(symbol: symbol)
+            if symbol == CenteredStatus.moleSearch, let icon = LocalBrand.icon {
+                Image(nsImage:icon).resizable().interpolation(.high).frame(width:68,height:68)
+            } else { StatusGlyph(symbol:symbol) }
             Text(title)
                 .font(.title)
                 .contentTransition(.numericText(value: Double(count)))
@@ -962,7 +1066,7 @@ struct EngineFailedView: View {
     var body: some View {
         VStack(spacing: 12) {
             Image(systemName: "exclamationmark.triangle").font(.system(size: 44, weight: .light)).foregroundStyle(.tertiary)
-            Text("Omni can\u{2019}t load its model").font(.title)
+            Text("AI Finder & Spotlight can\u{2019}t load its model").font(.title)
             HStack {
                 Button("Retry") { model.retryBootstrap() }.buttonStyle(.borderedProminent)
                 Button("Choose Model Folder\u{2026}") { pickModel() }
@@ -1012,8 +1116,8 @@ struct IndexNewerView: View {
     var body: some View {
         VStack(spacing: 12) {
             Image(systemName: "arrow.down.circle").font(.system(size: 44, weight: .light)).foregroundStyle(.tertiary)
-            Text("This index needs a newer Omni").font(.title)
-            Text("It was written by a newer version. Update Omni to open it.").foregroundStyle(.secondary)
+            Text("This index needs a newer AI Finder & Spotlight").font(.title)
+            Text("It was written by a newer version. Update AI Finder & Spotlight to open it.").foregroundStyle(.secondary)
                 .multilineTextAlignment(.center).frame(maxWidth: 460)
             Button("Check for Updates\u{2026}") { Updater.check(userInitiated: true) }
                 .buttonStyle(.borderedProminent).controlSize(.large)
@@ -1060,10 +1164,24 @@ private struct WindowTitleHider: NSViewRepresentable {
         // nonisolated(unsafe): deinit is nonisolated under strict concurrency; the view lives and
         // dies on the main thread, so the unregistration is race-free in practice.
         nonisolated(unsafe) private var observers: [NSObjectProtocol] = []
+        nonisolated(unsafe) private var escapeMonitor: Any?
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             guard observers.isEmpty, window != nil else { return }
+            // NSSearchField handles Escape before SwiftUI. Leave IME composition,
+            // sheets, OCR and other windows alone.
+            escapeMonitor = NSEvent.addLocalMonitorForEvents(matching:.keyDown) { [weak self] event in
+                guard event.keyCode == 53, event.modifierFlags.intersection([.command,.control,.option,.shift]).isEmpty,
+                      let w = self?.window, event.window === w, w.isKeyWindow, w.attachedSheet == nil,
+                      let model = AppModel.shared, model.browserSearchOpen, !model.ocrMode, model.fileQuery == nil,
+                      let field = w.toolbar?.items.compactMap({ ($0 as? NSSearchToolbarItem)?.searchField }).first,
+                      let editor = field.currentEditor() as? NSTextView, w.firstResponder === editor,
+                      !editor.hasMarkedText() else { return event }
+                w.makeFirstResponder(nil)
+                model.exitBrowserSearch()
+                return nil
+            }
             scheduleApply()
             let nc = NotificationCenter.default
             // didUpdate fires after EVERY event (each key, each mouse move), and a pass re-sets the
@@ -1080,6 +1198,7 @@ private struct WindowTitleHider: NSViewRepresentable {
             }
         }
         deinit {
+            if let escapeMonitor { NSEvent.removeMonitor(escapeMonitor) }
             for o in observers { NotificationCenter.default.removeObserver(o) }
         }
 
@@ -1113,6 +1232,12 @@ private struct WindowTitleHider: NSViewRepresentable {
 
         private func apply(_ w: NSWindow) {
             applySidebarWidth(w)
+            if let item = w.toolbar?.items.compactMap({ $0 as? NSSearchToolbarItem }).first {
+                let field = item.searchField
+                if field.font?.pointSize != 13 { field.font = NSFont.systemFont(ofSize: 13) }
+                let width: CGFloat = w.frame.width < 1100 ? 184 : 236
+                if item.preferredWidthForSearchField != width { item.preferredWidthForSearchField = width }
+            }
             // macOS 14/15 draw the window title in the toolbar; Tahoe removes it with
             // `.toolbar(removing: .title)`. See the `center` item in the toolbar for the space.
             if #unavailable(macOS 26.0), w.titleVisibility != .hidden { w.titleVisibility = .hidden }

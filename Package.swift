@@ -30,6 +30,7 @@ let package = Package(
         .package(url: "https://github.com/DePasqualeOrg/swift-tokenizers", from: "0.5.0"),
     ],
     targets: [
+        .executableTarget(name: "OrbitDesktop", dependencies: ["OmniKit", "OmniLink"], path: "OrbitBuild"),
         .target(
             name: "OmniKit",
             dependencies: [
@@ -40,7 +41,7 @@ let package = Package(
                 .product(name: "Tokenizers", package: "swift-tokenizers"),
             ],
             // The Neural Engine programs' graphs and recipes, never their weights (ANEProgram).
-            resources: [.copy("Resources/ANE")]
+            exclude: ["Resources/ANE"]
         ),
         // Linked Macs (docs/notes/link.md): identity, pairing, the TLS link and its messages. Apple
         // frameworks only - Network, Security, CryptoKit - and no dependency on the engine, so the

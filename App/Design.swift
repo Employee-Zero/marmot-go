@@ -224,6 +224,13 @@ struct MCPMark: View {
 /// Matched on the RESOLVED PATH, never on the name: `~/Projects/Documents` is an ordinary folder
 /// and must not borrow the Documents identity. Symlinks are resolved for the same reason - an
 /// external drive mounted over one of these is still that one.
+enum BrowserText {
+    static let chinese = (Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first ?? "en").hasPrefix("zh")
+    static func ui(_ key:String) -> String { NSLocalizedString(key,comment:"") }
+    static func label(_ zh: String, _ en: String) -> String { chinese ? zh : en }
+    static let reveal = label("在主窗口中显示", "Show in Main Window")
+}
+
 enum SpecialFolder {
     /// Built once. Each entry is a `FileManager` lookup, and this is read per row per render.
     private static let symbols: [String: String] = {
@@ -284,11 +291,32 @@ enum SpecialFolder {
     /// The special folders' display names, keyed by resolved path. Built once from `symbols`.
     private static let names: [String: String] = {
         var out: [String: String] = [:]
+        // Some command-line builds lack a localized app bundle. Only translate known system paths.
+        let zh = ["Applications":"应用程序", "Downloads":"下载", "Documents":"文稿",
+                  "Pictures":"图片", "Music":"音乐", "Movies":"影片", "Desktop":"桌面",
+                  "Public":"公共", "Library":"资源库"]
         for path in symbols.keys {
+            let leaf = (path as NSString).lastPathComponent
             let shown = FileManager.default.displayName(atPath: path)
+            if let local = zh[leaf] { out[path] = BrowserText.chinese ? local : leaf; continue }
             if !shown.isEmpty, shown != (path as NSString).lastPathComponent { out[path] = shown }
         }
         return out
     }()
     private static let leaves = Set(names.keys.map { ($0 as NSString).lastPathComponent })
+}
+
+private struct ReadingFont: ViewModifier {
+    // Preserve the existing gallery setting (130 meant a 13 pt label).
+    // All primary labels now share that base size, including lists and sidebar.
+    @AppStorage("local.typePercent") var percent = 130
+    let points: CGFloat
+    func body(content: Content) -> some View {
+        content.font(.system(size: points * CGFloat(percent) / 130))
+    }
+}
+extension View {
+    func readingFont(_ points: CGFloat = 13) -> some View {
+        modifier(ReadingFont(points: points))
+    }
 }
