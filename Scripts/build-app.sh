@@ -1,4 +1,5 @@
 #!/bin/bash
+# Modified by Marmot Go contributors from Omni 0.24.3.
 # Build Marmot Go.app (Release by default: ./Scripts/build-app.sh [Debug|Release]).
 #
 # Why this script instead of a plain `xcodebuild`:

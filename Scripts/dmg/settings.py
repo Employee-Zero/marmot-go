@@ -1,3 +1,4 @@
+# Modified by Marmot Go contributors from Omni 0.24.3.
 # dmgbuild settings for the Marmot Go installer DMG. Lays out the classic drag-to-install window
 # (app icon + arrow -> Applications) by writing the .DS_Store directly - no Finder/AppleScript, so
 # it works headless on the self-hosted CI runner without GUI automation permissions.

@@ -1,4 +1,5 @@
 #!/bin/bash
+# Modified by Marmot Go contributors from Omni 0.24.3.
 # Package a built Marmot Go.app into a drag-to-install DMG with the classic installer layout
 # (app icon + arrow -> Applications, on a background image).
 #   ./Scripts/make_dmg.sh [path/to/Marmot Go.app] [version]
@@ -14,6 +15,8 @@ APP="${1:-.build/xcode-rel/Build/Products/Release/Marmot Go.app}"
 [ -d "$APP" ] || { echo "app not found: $APP (build it first with ./Scripts/build-app.sh Release)"; exit 1; }
 
 VERSION="${2:-$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$APP/Contents/Info.plist")}"
+[[ "$VERSION" = "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$APP/Contents/Info.plist")" ]] || exit 2
+[[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || exit 2
 NAME="Marmot Go"
 OUT="dist"
 DMG="$OUT/Marmot-Go-${VERSION}.dmg"
@@ -34,10 +37,6 @@ copy. To open it (once):
 
   1. Drag Marmot Go onto Applications.
   2. Open System Settings - Privacy & Security, scroll down, click "Open Anyway".
-
-Or run once in Terminal:
-
-  xattr -dr com.apple.quarantine "/Applications/Marmot Go.app"
 
 On first run Marmot Go downloads the search model.
 TXT

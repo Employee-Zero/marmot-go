@@ -1,6 +1,7 @@
+# Modified by Marmot Go contributors from Omni 0.24.3.
 name: Omni
 options:
-  bundleIdPrefix: io.hanxiao
+  bundleIdPrefix: com.github.employee-zero
   deploymentTarget:
     macOS: "14.0"
   createIntermediateGroups: true
@@ -15,6 +16,14 @@ targets:
     platform: macOS
     sources:
       - App
+      - path: LICENSE
+        buildPhase: resources
+      - path: THIRD-PARTY-NOTICES.txt
+        buildPhase: resources
+      - path: NOTICE
+        buildPhase: resources
+      - path: CITATION.cff
+        buildPhase: resources
       - path: Orbit/Resources
         buildPhase: resources
       # SKILL.md is rendered by the same code in the app and in the `omni` command.
@@ -55,12 +64,12 @@ targets:
         com.apple.security.automation.apple-events: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: io.hanxiao.omni
+        PRODUCT_BUNDLE_IDENTIFIER: com.github.employee-zero.marmot-go
         PRODUCT_NAME: "Marmot Go"
         INFOPLIST_KEY_CFBundleDisplayName: "Marmot Go"
         INFOPLIST_KEY_CFBundleIconFile: OmniLocal.icns
-        MARKETING_VERSION: "0.24.3"
-        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1000000"
         GENERATE_INFOPLIST_FILE: YES
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: complete
@@ -106,7 +115,7 @@ targets:
     settings:
       base:
         PRODUCT_NAME: omni
-        PRODUCT_BUNDLE_IDENTIFIER: io.hanxiao.omni.cli
+        PRODUCT_BUNDLE_IDENTIFIER: com.github.employee-zero.marmot-go.cli
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: complete
         CODE_SIGN_IDENTITY: "Apple Development"
@@ -124,7 +133,7 @@ targets:
     settings:
       base:
         PRODUCT_NAME: omni-pages
-        PRODUCT_BUNDLE_IDENTIFIER: io.hanxiao.omni.pages
+        PRODUCT_BUNDLE_IDENTIFIER: com.github.employee-zero.marmot-go.pages
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: complete
         CODE_SIGN_IDENTITY: "Apple Development"
@@ -143,7 +152,7 @@ targets:
       - target: Omni
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: io.hanxiao.omni.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: com.github.employee-zero.marmot-go.uitests
         GENERATE_INFOPLIST_FILE: YES
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: minimal

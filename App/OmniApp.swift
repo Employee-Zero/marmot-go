@@ -1,3 +1,4 @@
+// Modified by Marmot Go contributors from Omni 0.24.3.
 import SwiftUI
 import AppKit
 import os
@@ -55,7 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// on the app's own class - the one call every quit makes - asks each sheet's owner to close it
     /// (`dismissSheetsForQuit`), and runs once none is attached: at most a second and a half later.
     /// Nothing a sheet holds outlives a quit anyway.
-    static let dismissSheetsForQuit = Notification.Name("io.hanxiao.omni.dismissSheetsForQuit")
+    static let dismissSheetsForQuit = Notification.Name("com.github.employee-zero.marmot-go.dismissSheetsForQuit")
 
     private static func letQuitEndSheets() {
         guard let app = NSApp, let cls = object_getClass(app) else { return }
@@ -139,7 +140,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// instance comes forward even if its window is hidden. `NSRunningApplication.activate()` is
     /// NOT a reopen (the same fact the chaos suite records), so activation alone leaves a
     /// close-to-hide window hidden and the double-click appears to do nothing.
-    static let reopenNotification = Notification.Name("io.hanxiao.omni.reopen")
+    static let reopenNotification = Notification.Name("com.github.employee-zero.marmot-go.reopen")
 
     /// ONE INSTANCE PER INDEX, enforced here as well as in Info.plist.
     ///
@@ -291,6 +292,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 enum LocalEntry {
     @MainActor static func main() {
         guard CommandLine.arguments.dropFirst().first == "--local-compatibility-check" else {
+            InterfaceLanguage.configureFirstLaunch()
             _ = InterfaceLanguage.atLaunch
             OmniApp.main()
             return
@@ -742,10 +744,6 @@ private struct OmniCommands: Commands {
             Button("Download Marmot Go Releases") { NSWorkspace.shared.open(Updater.releasesURL) }
             Button("Keyboard Shortcuts") { showShortcuts() }
                 .keyboardShortcut("/", modifiers: .command)
-            Divider()
-            Button(BrowserText.label("原项目 Omni · Han Xiao", "Original Project: Omni by Han Xiao")) {
-                NSWorkspace.shared.open(Updater.upstreamURL)
-            }
         }
     }
 

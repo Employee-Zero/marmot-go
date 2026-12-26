@@ -1,4 +1,5 @@
 // swift-tools-version: 6.0
+// Modified by Marmot Go contributors from Omni 0.24.3.
 import PackageDescription
 
 let package = Package(

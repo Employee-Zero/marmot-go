@@ -1,3 +1,4 @@
+// Modified by Marmot Go contributors from Omni 0.24.3.
 import AppKit
 import Foundation
 import Network
@@ -123,7 +124,7 @@ final class LinkController {
         guard !AppModel.isolatedByLaunchArgument,
               let base = try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
                                                       appropriateFor: nil, create: false) else { return nil }
-        return base.appendingPathComponent("Omni/link", isDirectory: true)
+        return base.appendingPathComponent("Marmot Go/link", isDirectory: true)
     }
 
     static var configuredPort: UInt16 {

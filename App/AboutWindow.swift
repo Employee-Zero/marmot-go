@@ -1,3 +1,4 @@
+// Modified by Marmot Go contributors from Omni 0.24.3.
 import SwiftUI
 import AppKit
 
@@ -22,7 +23,6 @@ struct AboutView: View {
     static let topPadding: CGFloat = 4
 
     private static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-    private static let copyright = Bundle.main.object(forInfoDictionaryKey: "NSHumanReadableCopyright") as? String ?? ""
 
     var body: some View {
         VStack(spacing: 0) {
@@ -61,11 +61,8 @@ struct AboutView: View {
             .font(.subheadline.weight(.medium))
             .padding(.bottom, 14)
             Divider()
-            Link(BrowserText.label("基于 Han Xiao 开发的 Omni", "Based on Omni by Han Xiao"), destination: Updater.upstreamURL)
-                .font(.caption).padding(.top, 12)
-            if !Self.copyright.isEmpty {
-                Text(verbatim: "Omni · \(Self.copyright)").font(.caption).foregroundStyle(.secondary).padding(.top, 3)
-            }
+            Text(verbatim: "Based on Omni by Han Xiao.")
+                .font(.caption).foregroundStyle(.secondary).padding(.top, 12)
         }
         .multilineTextAlignment(.center)
         .padding(.horizontal, 24).padding(.top, Self.topPadding).padding(.bottom, 20)

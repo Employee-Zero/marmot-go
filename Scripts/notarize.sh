@@ -1,4 +1,5 @@
 #!/bin/bash
+# Modified by Marmot Go contributors from Omni 0.24.3.
 # Notarize a Developer-ID-signed Marmot Go.app and produce a stapled, notarized DMG.
 #
 #   ./Scripts/notarize.sh <notary-profile> [path/to/Marmot Go.app] [version]
@@ -70,6 +71,6 @@ xcrun notarytool submit "$DMG" "${NOTARY_AUTH[@]}" --wait
 xcrun stapler staple "$DMG"
 
 echo "==> Final Gatekeeper verdict"
-spctl --assess --type open --context context:primary-signature -v "$DMG" || true
-spctl --assess --type execute -vv "$APP" || true
+spctl --assess --type open --context context:primary-signature -v "$DMG"
+spctl --assess --type execute -vv "$APP"
 echo "Done: $DMG (notarized + stapled)"

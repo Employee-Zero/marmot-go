@@ -2,239 +2,32 @@
 
 # Marmot Go — AI-Powered Alternative to Mac Finder & Spotlight
 
-Marmot Go is an independent customization of [Omni by Han Xiao](https://github.com/hanxiao/omni-macos), based on v0.24.3. The original [Apache 2.0 license](LICENSE) and [citation](CITATION.cff) are retained.
-
-Marmot Go adds app launching and website shortcuts to Quick Search and lets you customize the file browser’s navigation toolbar.
-
 [Project home](https://github.com/Employee-Zero/marmot-go) · [Releases](https://github.com/Employee-Zero/marmot-go/releases)
 
-## Installation
+Search your files by meaning, browse folders, launch apps and open websites from a global shortcut. File indexing and inference run on your Mac.
 
-This build is for local review on Apple silicon running macOS 26. Open `Marmot-Go-0.24.3.dmg` and drag `Marmot Go.app` to Applications. When upgrading, quit and replace the previous app in Applications. This local upgrade uses the existing Omni profile and index.
+## Using Marmot Go
 
-## Upstream documentation
+- Use Smart Search in a folder or across the index. Change the scope without retyping your query.
+- Set a global shortcut under **Settings → Quick Search**. The floating search panel keeps the file browser in place. Add website aliases and web search templates there.
+- Browse files in gallery or list view. Use **View** to customize navigation buttons, sidebar items and text size.
+- Add folders in the sidebar’s Index section. Clipboard history and screenshot capture are optional.
+- Choose English, Simplified Chinese or System Default in **Settings → General**. New installations start in English.
 
-The following feature reference is inherited from Omni. Links, package names and release instructions in this section refer to the upstream project.
+## Installation and updates
 
-## Features
+Marmot Go 1.0.0 targets Apple silicon and macOS 26 or later. Find public builds on the [Releases page](https://github.com/Employee-Zero/marmot-go/releases). When available, open the versioned DMG and drag **Marmot Go.app** into Applications. Quit the previous version before replacing it.
 
-### Cross-modal search
+Marmot Go checks its own GitHub releases at launch, at most once a day after a successful check. Use **Marmot Go → Check for Updates…** to check manually. The app offers a link to download a newer stable version. Its preferences and data are independent, with the index under `~/Library/Application Support/Marmot Go` by default.
 
-We ported `jina-embeddings-v5.1-omni-nano` to MLX-Swift and run it in-process on the GPU. A query
-written in natural language ranks files of every kind in one list, and the list updates while the
-query is typed. The index follows the file system: additions, edits, renames and deletions are
-indexed as they happen.
+## Models and licenses
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/search-dark.webp">
-  <img src="docs/assets/readme/search-light.webp" alt="The Omni window: one query answered by papers at their pages, a recording, a scanned page, source files at their lines and a video">
-</picture>
+The installer excludes the Jina model checkpoints. First-time semantic search needs a separate embedding model. Model downloads use the original Omni release assets for [embeddings v5.1](https://github.com/hanxiao/omni-macos/releases/tag/embed-weights-v5.1), [OCR v1](https://github.com/hanxiao/omni-macos/releases/tag/ocr-weights-v1) and [Decision v1](https://github.com/hanxiao/omni-macos/releases/tag/decision-weights-v1). The embedding fallback uses pinned Jina AI revisions on Hugging Face. Downloads are checked against SHA-256 hashes. Installed models remain in Application Support across updates. Decision requires at least 32 GB of unified memory. Availability depends on the upstream services.
 
-| Kind | Formats |
-| --- | --- |
-| Text and code | Markdown, plain text, LaTeX, JSON, YAML, HTML, CSV, TSV, source files |
-| Documents | PDF, RTF, DOC, DOCX, ODT, Pages, Keynote |
-| Slides and spreadsheets | PPTX, XLSX, Numbers |
-| Images | PNG, JPEG, HEIC, WebP, GIF, TIFF, BMP |
-| Audio | MP3, WAV, M4A, AAC, FLAC, OGG, AIFF, CAF |
-| Video | MP4, MOV, M4V, MKV, WebM, AVI, MPEG |
+Jina AI licenses its [Nano](https://huggingface.co/jinaai/jina-embeddings-v5.1-omni-nano-retrieval-mlx), [Small](https://huggingface.co/jinaai/jina-embeddings-v5.1-omni-small-retrieval-mlx), [OCR](https://huggingface.co/jinaai/jina-ocr-v1) and [Decision](https://huggingface.co/jinaai/jina-decision-v1) weights under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Obtain separate permission for commercial use. Redistribution requires attribution, a license link and identification of modifications.
 
-Sources are folders and the Apple Photos library, as a whole or by album.
+The software is licensed under [Apache 2.0](LICENSE). See [NOTICE](NOTICE) and [third-party licenses](THIRD-PARTY-NOTICES.txt).
 
-### Passages
+## Acknowledgments
 
-A text result reports the page or the line of the passage that matched the query and shows the
-passage under the file name. Opening the result opens the document at that passage: a PDF opens in
-Preview at the page with the phrase highlighted, a source file opens in the editor at the line, and
-a recording opens in QuickTime Player at the matched segment.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/passages-dark.webp">
-  <img src="docs/assets/readme/passages-light.webp" alt="A paper opened to its passages, each with its page, above source files at their lines">
-</picture>
-
-### Search by file
-
-A file dropped on the search field becomes the query. An image retrieves similar pictures, video
-frames and scanned pages, and a document retrieves related text. Find Similar in the context menu
-of a result starts the same search from an indexed file. Copies of one file are grouped into a
-single result.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/similar-dark.webp">
-  <img src="docs/assets/readme/similar-light.webp" alt="Find Similar on a photo of a jetty at sunset: the nearest pictures in a grid, each with its score and tags">
-</picture>
-
-### Filters
-
-Qualifiers typed into the search field become tokens that narrow the result list. A leading minus
-negates a qualifier, as in `-type:audio`.
-
-| Qualifier | Example | Scope |
-| --- | --- | --- |
-| `type:` | `type:image,video` | File kinds |
-| `ext:` | `ext:pdf` | File extension |
-| `in:` | `in:Documents/Taxes` | Folder, by sidebar name or by path |
-| `filename:` | `filename:invoice` | Words in the file name |
-| `date:` `after:` `before:` | `date:month` `after:60d` `after:2026-09 before:2026-11-15` | Modification date |
-| `tag:` | `tag:beach` | Image tags generated at index time |
-| `score:` | `score:50%` | Relevance floor |
-| `sort:` | `sort:date` | Order by relevance, name or date |
-
-### Slides and spreadsheets
-
-A PowerPoint presentation is indexed one slide at a time, by the text on the slide and by a
-rendered picture of it. A workbook is indexed by row ranges that keep the header row. A result points to a location
-such as `Slide 3` or `Guests A12:E21`.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/office-dark.webp">
-  <img src="docs/assets/readme/office-light.webp" alt="A workbook at the cell ranges that matched, above a Numbers sheet and a slide of a deck">
-</picture>
-
-### OCR
-
-The OCR workspace transcribes scanned PDFs and images to Markdown with `jina-ocr-v1`, which also
-runs in-process. It shows the page, the Markdown source and the rendered result side by side, and
-the transcript is saved or copied as Markdown. A scanned PDF in an indexed folder is embedded page
-by page as images, so a description of a page finds it.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/ocr-dark.webp">
-  <img src="docs/assets/readme/ocr-light.webp" alt="The OCR workspace: a scanned page, its Markdown transcript and the rendered result">
-</picture>
-
-### Decisions
-
-`jina-decision-v1` is an optional download of 16 GB for Macs with 32 GB of memory or more. Given a
-text or JSON and questions about it, it returns a probability for every answer: yes or no, one of a
-set of options, or a level on a scale. It is for agents and scripts that check a command before
-running it, screen a page for injected instructions, route a ticket or rank a list by a question.
-[docs/DECISION.md](docs/DECISION.md) has the request format and the measurements.
-
-### Folder map
-
-Right-click a folder and choose Show Map to see its files laid out by meaning. Files about the same
-thing form a place. The model names each place in a word of its own vocabulary and puts the file that
-fits the word best above it. Zoom in for the places inside a place, or click a file for the ten
-nearest to it. The layout is UMAP over the embeddings the index already holds.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/folder-map-dark.webp">
-  <img src="docs/assets/readme/folder-map-light.webp" alt="A folder as a map: islands of files with places on them, each named and with a picture">
-</picture>
-
-### Screenshots and clipboard history
-
-Both sources are opt-in. With screenshots enabled, Omni records the desktop while the Mac is in use
-and stores the shots as HEVC video. A timeline replays a day, and a search finds a moment by what
-was on screen. Drag over any part of a shot to search by it, transcribe it or copy it. With clipboard
-history enabled, copied text and images are stored as files and indexed. Both keep 30 days by default.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/timeline-dark.webp">
-  <img src="docs/assets/readme/timeline-light.webp" alt="The screenshot timeline of one day, with the shot under the playhead">
-</picture>
-
-### Linked Macs
-
-File > Link a Mac pairs two Macs running Omni with a six-digit code. A search on one Mac then also
-runs on the linked Mac, on its index and its hardware, and the files it returns open locally. Its
-screenshot timeline opens here too, and its clipboard history where that Mac allows it. Macs
-discover each other on the local network or connect by address over a VPN; a Mac shares from another
-network only when its Allow from Other Networks is on. The link uses TLS 1.3 with keys pinned at
-pairing.
-
-<p align="center">
-  <a href="https://hanxiao.io/omni/assets/omni-linked-macs.mp4?v=3e87ce0b">
-    <img src="https://github.com/hanxiao/omni-macos/blob/main/site/omni/assets/omni-linked-poster-play.jpg?raw=true&v=fb328a25" alt="Film: federated search across linked Macs" width="720">
-  </a>
-</p>
-
-### Neural Engine (ANE)
-
-Omni runs on the GPU by default, which is fastest. Settings > Performance > Use the Neural Engine
-(ANE) moves embedding to the Neural Engine and the index scan to the CPU, which leaves the GPU to
-other applications. Indexing text on an M3 Ultra then draws 5 W instead of the GPU's 70 W, at 22,300
-tokens a second instead of 77,600.
-
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/performance-dark.webp">
-  <img src="docs/assets/readme/performance-light.webp" width="400" alt="Settings, Performance, with the Neural Engine (ANE) switch">
-</picture>
-</p>
-
-## Agents
-
-Omni serves the index to agents through one set of tools with three transports: the `omni` command
-line, MCP and HTTP.
-
-```sh
-omni search "invoice from february" --top-k 5                       # command line
-claude mcp add --transport http omni http://127.0.0.1:51234/mcp     # MCP
-curl 127.0.0.1:51234/v1/search -d '{"query": "invoice from february", "top_k": 5}'   # HTTP
-```
-
-The `omni` command ships inside the app and reaches it over a private socket, so it needs no
-token. Settings > Serving links it into `/usr/local/bin`, enables the HTTP API on
-`127.0.0.1:51234` with the MCP endpoint at `/mcp`, and shows the SKILL.md that `omni skill` prints
-for agents.
-
-Claude Desktop, which starts its servers as commands, takes `omni mcp`: open `omni-mcp-<version>.mcpb`
-from the [latest release](https://github.com/hanxiao/omni-macos/releases/latest), or copy the lines
-under Settings > Serving > MCP. It needs no HTTP server.
-
-| Tool | Function |
-| --- | --- |
-| `search` | Ranks indexed files by meaning, with filters, paging and a sheet of the picture results |
-| `search_inline` | Ranks passages within given files or folders |
-| `read_file` | Reads an indexed file by page, line or offset, and returns an image or a PDF page as a picture |
-| `file_status` | Reports whether files are indexed and current |
-| `ocr` | Transcribes a scanned PDF or an image to Markdown |
-| `tag_image` | Returns descriptive tags for images |
-| `decide` | Answers questions about a given text: yes or no, one of your options, or a score |
-| `list_sources` `add_source` `pause_source` `remove_source` | Manage the indexed folders and Photos albums |
-| `get_linked_file` | Copies a file from a linked Mac |
-
-The HTTP API adds embedding endpoints in the OpenAI, Jina, Cohere and Gemini request formats, OCR at
-`/v1/ocr` and `/v1/chat/completions`, and decisions at `/v1/decisions`. Shortcuts, Siri and the
-Services menu provide Search Files by Meaning, Search in Omni and Find Similar in Omni.
-
-## Privacy
-
-Embedding, OCR, indexing and search run on the Mac, and the index is stored in
-`~/Library/Application Support/Omni`. Network access is used for the model download, the update
-check, Linked Macs and, when sharing is turned on, benchmark results. There is no account and no
-analytics.
-
-## Build
-
-```bash
-brew install xcodegen
-export OMNI_TEAM_ID=XXXXXXXXXX   # Apple Team ID; a free account works for local builds
-./Scripts/build-app.sh           # see the script header for the reason a bare xcodebuild fails
-```
-
-Releases are built with Xcode 27 and its Metal Toolchain. The app downloads its models, and
-`OMNI_MODEL_DIR` points it at a local copy. `make test` runs the suite, including numeric parity
-with Python reference fixtures.
-
-## Citation
-
-```bibtex
-@inproceedings{xiao2026omnimacos,
-  title     = {omni-macos: On-Device Omni-Modal Search on Apple Silicon},
-  author    = {Xiao, Han},
-  booktitle = {NeurIPS 2026 Workshop on On-Device Intelligence},
-  year      = {2026},
-  eprint    = {2608.05543},
-  archivePrefix = {arXiv},
-  url       = {https://arxiv.org/abs/2608.05543}
-}
-```
-
-## License
-
-[Apache 2.0](LICENSE). Model weights are under the upstream Jina license (CC-BY-NC-4.0).
-The photos in the folder map are from COCO, [CC BY 2.0](Tools/readme/map-photos.tsv).
+Based on [Omni 0.24.3 by Han Xiao](https://github.com/hanxiao/omni-macos/tree/v0.24.3). Thank you to Han Xiao and the upstream contributors for the local search engine and macOS application. See the [original citation](CITATION.cff). Marmot Go independently maintains the file browser, quick launcher, navigation, localization and release channel.

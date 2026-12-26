@@ -1,3 +1,4 @@
+// Modified by Marmot Go contributors from Omni 0.24.3.
 import Foundation
 import AppKit
 import CryptoKit
@@ -11,7 +12,7 @@ import CryptoKit
 // stdout is the answer and nothing else; stderr is everything about it. Exit codes: 0 done,
 // 1 the command needs fixing, 2 Omni unavailable or failed, 130 interrupted (the default SIGINT).
 
-let bundleID = "io.hanxiao.omni"
+let bundleID = "com.github.employee-zero.marmot-go"
 
 enum Exit {
     static let ok: Int32 = 0
@@ -68,7 +69,7 @@ var mayLaunch = true
 
 func defaultSocketPath() -> String {
     let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-    return support.appendingPathComponent("Omni/omni.sock").path
+    return support.appendingPathComponent("Marmot Go/omni.sock").path
 }
 
 struct NotRunning: Error {}
@@ -233,7 +234,7 @@ struct Endpoint: Sendable {
         func start() throws {
             FileHandle.standardError.write(Data("Starting Omni...\n".utf8))
             guard launchApp() else {
-                throw Failure(message: "omni: the Omni app is not on this Mac. Get it at https://hanxiao.io/omni, open it once, then try again.",
+                throw Failure(message: "omni: Marmot Go is not on this Mac. Get it at https://github.com/Employee-Zero/marmot-go/releases, open it once, then try again.",
                               code: Exit.unavailable)
             }
         }

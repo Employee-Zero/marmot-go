@@ -1,0 +1,16 @@
+Marmot Go
+Based on Omni 0.24.3 by Han Xiao.
+Copyright © 2026 Han Xiao
+https://github.com/hanxiao/omni-macos
+
+Marmot Go contributors modified the application, file browser, launcher,
+navigation, localization, packaging and update mechanisms. This independent
+fork is distributed under Apache License 2.0. See LICENSE and CITATION.cff.
+
+Model weights are separate from the software. Jina AI licenses the models
+listed below under CC BY-NC 4.0. Commercial use requires separate permission.
+https://creativecommons.org/licenses/by-nc/4.0/
+https://huggingface.co/jinaai/jina-embeddings-v5.1-omni-nano-retrieval-mlx
+https://huggingface.co/jinaai/jina-embeddings-v5.1-omni-small-retrieval-mlx
+https://huggingface.co/jinaai/jina-ocr-v1
+https://huggingface.co/jinaai/jina-decision-v1

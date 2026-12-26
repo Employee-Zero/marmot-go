@@ -1,3 +1,4 @@
+// Modified by Marmot Go contributors from Omni 0.24.3.
 import CryptoKit
 import MLX
 import XCTest
@@ -111,10 +112,11 @@ final class DecisionTests: XCTestCase {
             }
             return Data(#"{"format":"omni-decision-1","bytes":8000,"temperatures":{"choice":1},"files":[\#(files.joined(separator: ","))]}"#.utf8)
         }
+        try manifest(shards).write(to: dir.appendingPathComponent(DecisionModelCatalog.manifestFile))
         func run() async throws {
             let config = URLSessionConfiguration.ephemeral
             config.protocolClasses = [DecisionStub.self]
-            try await DecisionModelDownloader(configuration: config).download(to: dir) { _ in }
+            try await DecisionModelDownloader(configuration: config).downloadFiles(to: dir) { _ in }
         }
         // The second shard arrives damaged: refused, not installed, and the first one kept.
         DecisionStub.serve([DecisionModelCatalog.manifestFile: manifest(shards), "model-00001.safetensors": shards["model-00001.safetensors"]!,
@@ -126,7 +128,7 @@ final class DecisionTests: XCTestCase {
         DecisionStub.serve(shards.merging([DecisionModelCatalog.manifestFile: manifest(shards)]) { a, _ in a })
         try await run()
         XCTAssertTrue(DecisionModelCatalog.isInstalled(at: dir))
-        XCTAssertEqual(DecisionStub.asked, [DecisionModelCatalog.manifestFile, "model-00002.safetensors"])
+        XCTAssertEqual(DecisionStub.asked, ["model-00002.safetensors"])
         // Cut short on disk: not an install.
         try Data(repeating: 1, count: 4999).write(to: dir.appendingPathComponent("model-00001.safetensors"))
         XCTAssertFalse(DecisionModelCatalog.isInstalled(at: dir))

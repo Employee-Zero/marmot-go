@@ -1,3 +1,4 @@
+// Modified by Marmot Go contributors from Omni 0.24.3.
 import CryptoKit
 import Foundation
 
@@ -70,7 +71,7 @@ public enum OCRCache {
         let base = (try? FileManager.default.url(for: .applicationSupportDirectory,
                                                  in: .userDomainMask, appropriateFor: nil, create: true))
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
-        return base.appendingPathComponent("Omni/Transcripts", isDirectory: true)
+        return base.appendingPathComponent("Marmot Go/Transcripts", isDirectory: true)
     }
 
     public static var directory: URL {

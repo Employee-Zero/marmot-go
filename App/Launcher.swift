@@ -87,7 +87,7 @@ struct LaunchApp: Identifiable, Sendable {
         var aliases: [String:String] = [:]
     }
     static let shared = Launcher()
-    static let base = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/OmniLocal")
+    static let base = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Marmot Go")
     static let file = base.appendingPathComponent("launcher.json")
     @Published private(set) var config = Config()
     @Published private(set) var apps: [LaunchApp] = []

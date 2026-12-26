@@ -1,38 +1,93 @@
+// Modified by Marmot Go contributors from Omni 0.24.3.
 import AppKit
 
-/// The local agent validates the upstream release and applies Marmot Go's changes before installing.
-@MainActor enum Updater {
-    static let projectURL = URL(string: "https://github.com/Employee-Zero/marmot-go")!
-    static let releasesURL = projectURL.appendingPathComponent("releases")
-    static let upstreamURL = URL(string: "https://github.com/hanxiao/omni-macos")!
+/// Stable Marmot Go releases only. Ignore model assets, drafts and pre-releases.
+struct MarmotRelease: Decodable {
+    struct Asset: Decodable { let browser_download_url: URL }
+    let tag_name: String
+    let draft, prerelease: Bool
+    let assets: [Asset]
 
-    static func checkOnLaunchIfDue() {}
-    static func promptForPerfScript(url: String) { check(userInitiated:true) }
-    static func check(userInitiated:Bool) {
-        guard userInitiated else { return }
-        let alert = NSAlert()
-        alert.messageText = BrowserText.ui("Marmot Go")
-        do {
-            let root = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/OmniLocal")
-            guard FileManager.default.fileExists(atPath:root.appendingPathComponent("marmot-update.py").path) else {
-                NSWorkspace.shared.open(releasesURL)
-                return
-            }
-            try Data().write(to:root.appendingPathComponent("check-now"))
-            let job = Process()
-            job.executableURL = URL(fileURLWithPath:"/bin/launchctl")
-            job.arguments = ["kickstart","gui/\(getuid())/local.marmot.update"]
-            try job.run()
-            job.waitUntilExit()
-            guard job.terminationStatus == 0 else { throw CocoaError(.executableRuntimeMismatch) }
-            alert.informativeText = BrowserText.label("正在后台检查更新。兼容版本将在退出 Marmot Go 后安装。","Checking in the background. Compatible updates install after you quit Marmot Go.")
-        } catch {
-            alert.informativeText = BrowserText.label("自动更新不可用。请使用 Marmot Go 安装包更新。","Automatic updates are unavailable. Use a Marmot Go installer to update.")
+    static let repository = "Employee-Zero/marmot-go"
+    static let project = URL(string: "https://github.com/" + repository)!
+    static let releases = project.appendingPathComponent("releases")
+    static let feed = URL(string: "https://api.github.com/repos/" + repository + "/releases?per_page=100")!
+
+    static func version(_ value: String) -> [Int]? {
+        let parts = value.components(separatedBy: ".")
+        let numbers = parts.compactMap { Int($0) }
+        guard numbers.count == 3, numbers.allSatisfy({ $0 >= 0 }),
+              numbers.map(String.init) == parts else { return nil }
+        return numbers
+    }
+
+    static func newest(in data: Data, after current: String) throws -> String? {
+        guard var best = version(current) else { throw URLError(.cannotParseResponse) }
+        var result: String?
+        for item in try JSONDecoder().decode([Self].self, from: data) where !item.draft && !item.prerelease {
+            let value = String(item.tag_name.dropFirst())
+            guard item.tag_name.hasPrefix("v"), let v = version(value), best.lexicographicallyPrecedes(v) else { continue }
+            let expected = releases.appendingPathComponent("download/v\(value)/Marmot-Go-\(value).dmg")
+            guard item.assets.contains(where: { $0.browser_download_url == expected }) else { continue }
+            best = v
+            result = value
         }
-        alert.addButton(withTitle: BrowserText.label("好", "OK"))
-        alert.addButton(withTitle: BrowserText.ui("Download Releases"))
-        if alert.runModal() == .alertSecondButtonReturn {
-            NSWorkspace.shared.open(releasesURL)
+        return result
+    }
+}
+
+@MainActor enum Updater {
+    static let projectURL = MarmotRelease.project
+    static let releasesURL = MarmotRelease.releases
+    private static let checkedKey = "marmot.lastReleaseCheck"
+    private static var checking = false
+
+    static func checkOnLaunchIfDue() {
+        let last = UserDefaults.standard.object(forKey: checkedKey) as? Date ?? .distantPast
+        if Date().timeIntervalSince(last) >= 86400 && !AppModel.isolatedByLaunchArgument {
+            check(userInitiated: false)
+        }
+    }
+
+    static func promptForPerfScript(url: String) { check(userInitiated: true) }
+
+    static func check(userInitiated: Bool) {
+        if checking {
+            if userInitiated { NSWorkspace.shared.open(releasesURL) }
+            return
+        }
+        checking = true
+        Task {
+            defer { checking = false }
+            var request = URLRequest(url: MarmotRelease.feed, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+            request.setValue("Marmot-Go", forHTTPHeaderField: "User-Agent")
+            let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+            let message: String
+            do {
+                let (data, response) = try await URLSession.shared.data(for: request)
+                guard (response as? HTTPURLResponse)?.statusCode == 200,
+                      response.url == MarmotRelease.feed else { throw URLError(.badServerResponse) }
+                let update = try MarmotRelease.newest(in: data, after: current)
+                UserDefaults.standard.set(Date(), forKey: checkedKey)
+                if let update {
+                    message = BrowserText.label("Marmot Go \(update) 已可下载。", "Marmot Go \(update) is available.")
+                } else {
+                    guard userInitiated else { return }
+                    message = BrowserText.label("没有比 \(current) 更新的正式版本。", "There are no stable releases newer than \(current).")
+                }
+            } catch {
+                guard userInitiated else { return }
+                message = BrowserText.label("无法检查更新。请前往 GitHub 查看版本。", "Couldn’t check for updates. View releases on GitHub.")
+            }
+            guard userInitiated || NSApp.isActive else { return }
+            let alert = NSAlert()
+            alert.messageText = "Marmot Go"
+            alert.informativeText = message
+            alert.addButton(withTitle: BrowserText.ui("Download Releases"))
+            alert.addButton(withTitle: BrowserText.label("关闭", "Close"))
+            if alert.runModal() == .alertFirstButtonReturn {
+                NSWorkspace.shared.open(releasesURL)
+            }
         }
     }
 }

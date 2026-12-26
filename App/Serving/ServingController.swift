@@ -1,3 +1,4 @@
+// Modified by Marmot Go contributors from Omni 0.24.3.
 import Foundation
 import OmniKit
 import Observation
@@ -199,7 +200,7 @@ final class ServingController {
         guard ServingLogFile.isolatedDir == nil,
               let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
         else { return nil }
-        return support.appendingPathComponent("Omni/omni.sock").path
+        return support.appendingPathComponent("Marmot Go/omni.sock").path
     }
 
     private func startSocket() {

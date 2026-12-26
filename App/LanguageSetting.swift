@@ -18,6 +18,25 @@ enum InterfaceLanguage: String, CaseIterable {
         else { defaults.set([rawValue], forKey: "AppleLanguages") }
     }
 
+    // Seed only a new profile. AppKit resolves menu localization before SwiftUI starts.
+    static func configureFirstLaunch() {
+        let defaults = UserDefaults.standard
+        guard let domain = Bundle.main.bundleIdentifier,
+              !defaults.bool(forKey: "marmot.languageInitialized"),
+              !CommandLine.arguments.contains("-AppleLanguages"),
+              !CommandLine.arguments.contains("-omni.dbDir") else { return }
+        let previous = defaults.persistentDomain(forName: domain)
+        defaults.set(true, forKey: "marmot.languageInitialized")
+        guard previous?["AppleLanguages"] == nil else { return }
+        Self.english.save(in: defaults)
+        // Re-exec once in place so native menu titles also use English on the first launch.
+        guard BrowserText.chinese else { return }
+        guard defaults.synchronize(), getenv("MARMOT_LANGUAGE_SEEDED") == nil,
+              let executable = Bundle.main.executablePath else { return }
+        setenv("MARMOT_LANGUAGE_SEEDED", "1", 1)
+        execv(executable, CommandLine.unsafeArgv)
+    }
+
     static let atLaunch = saved(in: .standard, domain: Bundle.main.bundleIdentifier ?? "")
     var label: String {
         switch self {

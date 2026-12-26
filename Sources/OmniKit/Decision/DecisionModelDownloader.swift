@@ -1,3 +1,4 @@
+// Modified by Marmot Go contributors from Omni 0.24.3.
 import Foundation
 
 /// The decision model from its GitHub release (DecisionModelCatalog), every file checked against the
@@ -6,9 +7,12 @@ public final class DecisionModelDownloader: ReleaseDownloader, @unchecked Sendab
     public func download(to destination: URL, onProgress: @escaping @Sendable (Progress) -> Void) async throws {
         try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
         try expect(0, at: destination, onProgress: { _ in })
-        // The manifest every time: shards of an older build must not pass for this one's.
-        try await fetch(DecisionModelCatalog.manifestFile, from: [DecisionModelCatalog.assetURL(DecisionModelCatalog.manifestFile)],
-                        into: destination, complete: { _ in false })
+        let file = DecisionModelCatalog.manifestFile
+        try await pinned(file, from: DecisionModelCatalog.assetURL(file), into: destination)
+        try await downloadFiles(to: destination, onProgress: onProgress)
+    }
+
+    func downloadFiles(to destination: URL, onProgress: @escaping @Sendable (Progress) -> Void) async throws {
         let manifest = try DecisionModelCatalog.manifest(at: destination)
         try expect(Int64(manifest.bytes), missing: Int64(manifest.bytes) - Self.there(manifest, in: destination), at: destination, onProgress: onProgress)
         for file in manifest.files {

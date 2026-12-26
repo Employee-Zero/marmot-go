@@ -1,3 +1,4 @@
+// Modified by Marmot Go contributors from Omni 0.24.3.
 import Foundation
 
 /// Downloads the current generation of an omni model (ModelGeneration.current) into a local
@@ -22,7 +23,7 @@ public final class ModelDownloader: ReleaseDownloader, @unchecked Sendable {
     public static func installDir(for model: EmbeddingModel) -> URL? {
         let fm = FileManager.default
         guard let appSup = try? fm.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true) else { return nil }
-        return appSup.appendingPathComponent("Omni/\(installName(for: model))")
+        return appSup.appendingPathComponent("Marmot Go/\(installName(for: model))")
     }
 
     public static let repository = "hanxiao/omni-macos"
@@ -59,13 +60,11 @@ public final class ModelDownloader: ReleaseDownloader, @unchecked Sendable {
         try FileManager.default.createDirectory(at: dest, withIntermediateDirectories: true)
         try expect(0, at: dest, onProgress: { _ in })
         do {
-            try await fetch(Self.manifestFile, from: [Self.releaseURL(variant, Self.manifestFile)], into: dest, attempts: 2, complete: { _ in false })
+            try await pinned(Self.manifestFile, from: Self.releaseURL(variant, Self.manifestFile), into: dest, attempts: 2)
         } catch {
             if isCancelled { throw URLError(.cancelled) }
-            // The release out of reach for a moment is no reason to drop what came from it: the bytes
-            // of another copy of the file do not go on from these.
-            let begun = (try? Manifest.read(dest)) != nil && Self.bytesThere(Self.weights, in: dest) > 0
-            if !begun { return try await downloadFromHub(variant, to: dest, onProgress: onProgress) }
+            guard error is URLError || error is HTTPStatus else { throw error }
+            return try await downloadFromHub(variant, to: dest, onProgress: onProgress)
         }
         try await downloadRelease(variant, to: dest, onProgress: onProgress)
     }
@@ -73,7 +72,7 @@ public final class ModelDownloader: ReleaseDownloader, @unchecked Sendable {
     private func downloadRelease(_ variant: ModelVariant, to dest: URL, onProgress: @escaping @Sendable (Progress) -> Void) async throws {
         let manifest = try Manifest.read(dest)
         for file in Self.smallFiles {
-            try await fetch(file, from: [Self.releaseURL(variant, file)], into: dest, complete: { $0 > 0 })
+            try await pinned(file, from: Self.releaseURL(variant, file), into: dest)
         }
         // What the bar measures is the weights: the rest is a second of it.
         try expect(manifest.bytes, missing: manifest.bytes - min(manifest.bytes, Self.bytesThere(Self.weights, in: dest)),
@@ -87,13 +86,14 @@ public final class ModelDownloader: ReleaseDownloader, @unchecked Sendable {
     /// The model's MLX repository on the Hugging Face Hub (EmbeddingModel.hubRepo), whose retrieval
     /// merge is already applied.
     private func downloadFromHub(_ variant: ModelVariant, to dest: URL, onProgress: @escaping @Sendable (Progress) -> Void) async throws {
+        let revision = variant == .nano ? "33b1ef449507b75d25e3781b54c39dfd888014c5" : "d8f20c64d4e183553f07e2657458b00f3297edbd"
         func url(_ file: String) -> URL? {
-            URL(string: "https://huggingface.co/\(EmbeddingModel(variant, .current).hubRepo)/resolve/main/\(file)")
+            URL(string: "https://huggingface.co/\(EmbeddingModel(variant, .current).hubRepo)/resolve/\(revision)/\(file)")
         }
-        for file in Self.smallFiles { try await fetch(file, from: [url(file)], into: dest, complete: { $0 > 0 }) }
+        for file in Self.smallFiles { try await pinned(file, from: url(file), into: dest, key: "hub-" + variant.rawValue + "-" + file) }
         // Its size to within a hundredth: nothing says it before the answer does.
         try expect(variant.downloadBytes, missing: variant.downloadBytes - min(variant.downloadBytes, Self.bytesThere(Self.weights, in: dest)),
                    at: dest, onProgress: onProgress)
-        try await fetch(Self.weights, from: [url(Self.weights)], into: dest, complete: { $0 > 0 })
+        try await pinned(Self.weights, from: url(Self.weights), into: dest, key: "hub-" + variant.rawValue + "-" + Self.weights)
     }
 }

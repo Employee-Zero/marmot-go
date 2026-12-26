@@ -1,3 +1,4 @@
+// Modified by Marmot Go contributors from Omni 0.24.3.
 import Foundation
 import SwiftUI
 import AppKit
@@ -1305,7 +1306,7 @@ final class AppModel {
         }
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSTemporaryDirectory())
-        return support.appendingPathComponent("Omni/Clipboard", isDirectory: true)
+        return support.appendingPathComponent("Marmot Go/Clipboard", isDirectory: true)
     }()
 
     @ObservationIgnored private lazy var clipboardHistory = ClipboardHistory(directory: Self.clipboardDirectory)
@@ -1494,7 +1495,7 @@ final class AppModel {
         }
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSTemporaryDirectory())
-        return support.appendingPathComponent("Omni/" + name, isDirectory: true)
+        return support.appendingPathComponent("Marmot Go/" + name, isDirectory: true)
     }
 
     /// The pictures written for a drag out of the timeline. An isolated run's are its own: they are
@@ -1570,7 +1571,7 @@ final class AppModel {
     private nonisolated static func storedExcludedApps() -> [String] {
         let defaults = UserDefaults.standard
         let stored = defaults.object(forKey: "omni.screenshots.excludedApps")
-        let own = Bundle.main.bundleIdentifier ?? "io.hanxiao.omni"
+        let own = Bundle.main.bundleIdentifier ?? "com.github.employee-zero.marmot-go"
         var list = (stored as? [String])
             ?? (stored as? String)?.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } ?? []
         if !defaults.bool(forKey: "omni.screenshots.excludedAppsHasOmni") {
@@ -4078,7 +4079,7 @@ final class AppModel {
     nonisolated static func historyFileURL() -> URL? {
         if let path = historyFileArgument { return URL(fileURLWithPath: path) }
         return try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-            .appendingPathComponent("Omni", isDirectory: true).appendingPathComponent("history.json")
+            .appendingPathComponent("Marmot Go", isDirectory: true).appendingPathComponent("history.json")
     }
 
     /// `-omni.historyFile <path>`: a test's own history file, which an isolated run reads AND
@@ -4492,7 +4493,7 @@ final class AppModel {
             return URL(fileURLWithPath: dir).appendingPathComponent(".omniignore")
         }
         guard let base = try? fm.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-            .appendingPathComponent("Omni", isDirectory: true) else { return nil }
+            .appendingPathComponent("Marmot Go", isDirectory: true) else { return nil }
         try? fm.createDirectory(at: base, withIntermediateDirectories: true)
         return base.appendingPathComponent(".omniignore")
     }
@@ -6126,7 +6127,7 @@ final class AppModel {
                                                       appropriateFor: nil, create: true)
         else { return }
         ocrFolderWatch = Self.makeFolderWatch(
-            base.appendingPathComponent("Omni", isDirectory: true).path) {
+            base.appendingPathComponent("Marmot Go", isDirectory: true).path) {
                 Task { @MainActor in AppModel.shared?.modelFolderChanged() }
             }
     }
@@ -6827,7 +6828,7 @@ final class AppModel {
             return dir.appendingPathComponent("index.sqlite")
         }
         let base = try fm.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-            .appendingPathComponent("Omni", isDirectory: true)
+            .appendingPathComponent("Marmot Go", isDirectory: true)
         try fm.createDirectory(at: base, withIntermediateDirectories: true)
         return base.appendingPathComponent("index.sqlite")
     }
@@ -7402,7 +7403,7 @@ final class AppModel {
     /// notification takes its place. The response is deliberately the SAME as a folder catch-up:
     /// re-enumerate the sources, which is incremental (unchanged assets are skipped on mtime) and
     /// sweeps rows for assets that are gone.
-    static let photoLog = Logger(subsystem: "io.hanxiao.omni", category: "photos")
+    static let photoLog = Logger(subsystem: "com.github.employee-zero.marmot-go", category: "photos")
 
     private func startPhotoLibraryObserver() {
         guard photoObserver == nil, PhotoLibrary.isAuthorized, !photoSources.isEmpty else { return }
@@ -7886,7 +7887,7 @@ final class AppModel {
         if !stranded.isEmpty { dropFolders(stranded, store: store, oweFirst: true) {} }
     }
 
-    nonisolated static let rootLog = Logger(subsystem: "io.hanxiao.omni", category: "roots")
+    nonisolated static let rootLog = Logger(subsystem: "com.github.employee-zero.marmot-go", category: "roots")
 
     nonisolated static func isInTrash(_ path: String) -> Bool {
         path.contains("/.Trash/") || path.hasSuffix("/.Trash") || path.contains("/.Trashes/")
@@ -8252,7 +8253,7 @@ final class AppModel {
     private static var queryImagesDir: URL? {
         guard let base = try? FileManager.default.url(
             for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true) else { return nil }
-        let dir = base.appendingPathComponent("Omni/query-images", isDirectory: true)
+        let dir = base.appendingPathComponent("Marmot Go/query-images", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }
@@ -8262,7 +8263,7 @@ final class AppModel {
     static func isQueryImage(_ url: URL) -> Bool {
         guard let base = try? FileManager.default.url(
             for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: false) else { return false }
-        return url.path.hasPrefix(base.appendingPathComponent("Omni/query-images").path + "/")
+        return url.path.hasPrefix(base.appendingPathComponent("Marmot Go/query-images").path + "/")
     }
 
     private static func sha256Hex(_ data: Data) -> String {
@@ -8887,7 +8888,7 @@ final class AppModel {
             out.append(model)
         }
         if let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
-            out.append(support.appendingPathComponent("Omni").path)
+            out.append(support.appendingPathComponent("Marmot Go").path)
             out.append(support.appendingPathComponent("OmniLocal").path)
         }
         return out

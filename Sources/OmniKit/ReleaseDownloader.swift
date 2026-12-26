@@ -1,3 +1,4 @@
+// Modified by Marmot Go contributors from Omni 0.24.3.
 import CryptoKit
 import Foundation
 
@@ -85,7 +86,7 @@ public class ReleaseDownloader: NSObject, URLSessionDataDelegate, @unchecked Sen
                attempts: Int = attemptsAllowed, complete: (Int64) -> Bool, check: (URL) throws -> Void = { _ in }) async throws {
         let target = destination.appendingPathComponent(file), partial = Self.partial(target)
         let fm = FileManager.default
-        if let size = Self.size(target), complete(size) {
+        if let size = Self.size(target), complete(size), (try? check(target)) != nil {
             lock.withLock { completedBytes += size }
             tell(always: true)
             return
@@ -282,5 +283,47 @@ public class ReleaseDownloader: NSObject, URLSessionDataDelegate, @unchecked Sen
         if let failure = t.failure { done?.resume(throwing: failure) }
         else if let error, isCancelled || (error as? URLError)?.code != .cancelled { done?.resume(throwing: error) }
         else { done?.resume() }
+    }
+}
+
+// Pinned release metadata for Omni 0.24.3 and Jina's corresponding MLX exports.
+// Embedding and Decision weight hashes are supplied by their pinned manifests.
+extension ReleaseDownloader {
+    private static let pins: [String: (Int64, String)] = [
+        "hub-nano-config.json": (1921, "311161999cd1b545130f5b93c717a34293a978074bdee40a0af3d0d9c7099478"),
+        "hub-nano-model.safetensors": (1918906632, "725a25fdeea853189e15587b1c8e79156f8a4c0e7044b16e223357545febd4b4"),
+        "hub-nano-tokenizer.json": (17211089, "b8135ff0f019acbce7c4b93d1fb24cb8325b5fb0d76c57bbde8101a73cba7fa9"),
+        "hub-nano-tokenizer_config.json": (532, "f5dba32b225c98a0b5693d4ae823d34f5103609260193968c2f617e0d237ac28"),
+        "hub-small-config.json": (1889, "ef96ea128e98f334a1467578011279eea1ac8d3fe65d65d77072d36ddbbf0c3c"),
+        "hub-small-model.safetensors": (3118851320, "2565439623ea2cce688a31563ba6d87c1a14f3b4fa3c4a3d56af5ba57e4b8867"),
+        "hub-small-tokenizer.json": (11423488, "7bbf567d9e053a72f0bd8ea475e672d10d537578f6adb521ab42da2badfa8bef"),
+        "hub-small-tokenizer_config.json": (390, "c3df92f019f31d77889b0a01baea0441d5f47400d99546f1f0190c5ff0b600ee"),
+        "jina-decision-v1-q4-mlx-omni-decision.json": (2265, "8bf642303db7108fe22578f2f562b585ec21dd89e0a29837a6db75352af8f938"),
+        "jina-ocr-v1-q8-mtp-mlx-model-00001-of-00003.safetensors": (1890099376, "6050690ec99a479a90903b01597c625d1cbf56513f6bb25dc8145b9e45254679"),
+        "jina-ocr-v1-q8-mtp-mlx-model-00002-of-00003.safetensors": (1881219912, "aca4ea8136f40c713750a8cdaee5cc6dccf4108e3870fd555702bf6fbc5e9940"),
+        "jina-ocr-v1-q8-mtp-mlx-model-00003-of-00003.safetensors": (763350326, "702abe8e356418343d5ac05e5943ed12888b6ae3613ddf4882f5cdf53d9aeba6"),
+        "jina-ocr-v1-q8-mtp-mlx-omni-ocr.json": (216, "65af38887dd7ac8d41b9d8e62c8c437b021adde51a0e545d158bedca7324b140"),
+        "jina-ocr-v1-q8-mtp-mlx-tokenizer.json": (9979544, "a02f8fd5228c90256bb4f6554c34a579d48f909e5beb232dc4afad870b55a8b4"),
+        "jina-ocr-v1-q8-mtp-mlx-tokenizer_config.json": (166129, "c91831846203734af9e67ee797bf91d34f5d5383f65de47f0c970361a1caea97"),
+        "nano-config.json": (2052, "c8eea23bc6adc73a0cf852057ee26708ca3db8ea3d90057562dc653e58ca1ab5"),
+        "nano-omni-model.json": (136, "f7eaa134bcd61d354c1c96424391baab0b5260ecf2efd90218f4e106d3270a82"),
+        "nano-tokenizer.json": (17211089, "b8135ff0f019acbce7c4b93d1fb24cb8325b5fb0d76c57bbde8101a73cba7fa9"),
+        "nano-tokenizer_config.json": (532, "f5dba32b225c98a0b5693d4ae823d34f5103609260193968c2f617e0d237ac28"),
+        "small-config.json": (2021, "88932e6318172ab84bef0b67bad3268b110ae0ae6d851db6ac991c394c90975b"),
+        "small-omni-model.json": (136, "3c9d8f75ff107d4e13728f1fd4f43548f7d4d6853ba9c301987d5610cd238641"),
+        "small-tokenizer.json": (11423488, "7bbf567d9e053a72f0bd8ea475e672d10d537578f6adb521ab42da2badfa8bef"),
+        "small-tokenizer_config.json": (390, "c3df92f019f31d77889b0a01baea0441d5f47400d99546f1f0190c5ff0b600ee"),
+    ]
+
+    func pinned(_ file: String, from url: URL?, into dir: URL, key: String? = nil, attempts: Int = 6) async throws {
+        guard let url, let (size, digest) = Self.pins[key ?? url.lastPathComponent] else {
+            throw OmniError.model("Unsupported model asset: \(file)")
+        }
+        try await fetch(file, from: [url], bytes: size, into: dir, attempts: attempts,
+                        complete: { $0 == size }, check: { path in
+            guard Self.size(path) == size, try Self.sha256(path) == digest else {
+                throw OmniError.model("\(file) arrived damaged; try again")
+            }
+        })
     }
 }

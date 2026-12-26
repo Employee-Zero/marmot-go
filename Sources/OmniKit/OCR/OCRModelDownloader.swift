@@ -1,3 +1,4 @@
+// Modified by Marmot Go contributors from Omni 0.24.3.
 import Foundation
 
 /// The OCR model from its GitHub release (OCRModelCatalog). The file LIST is not known up front:
@@ -8,7 +9,7 @@ public final class OCRModelDownloader: ReleaseDownloader, @unchecked Sendable {
                          onProgress: @escaping @Sendable (Progress) -> Void) async throws {
         try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
         func get(_ file: String) async throws {
-            try await fetch(file, from: [OCRModelCatalog.assetURL(variant: variant, file: file)], into: destination, complete: { $0 > 0 })
+            try await pinned(file, from: OCRModelCatalog.assetURL(variant: variant, file: file), into: destination)
         }
         try expect(0, at: destination, onProgress: { _ in })
         try await get(OCRModelCatalog.manifestFile)

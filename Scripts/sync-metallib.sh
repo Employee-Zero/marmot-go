@@ -1,4 +1,5 @@
 #!/bin/zsh
+# Modified by Marmot Go contributors from Omni 0.24.3.
 # Copy the GPU kernels the APP build compiled to everywhere the SwiftPM-built tools and tests load
 # them from. `swift build` does not compile Metal, so omni-verify, ocr-verify and the test bundle
 # read a COPY - which nothing refreshed: on 2026-10-02 the test bundle's was from June and the
@@ -6,7 +7,7 @@
 # Scripts/build-app.sh whenever mlx-swift changes.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-SRC=.build/xcode-rel/Build/Products/Release/Omni.app/Contents/Resources/mlx-swift_Cmlx.bundle/Contents/Resources/default.metallib
+SRC=.build/xcode-rel/Build/Products/Release/Marmot\ Go.app/Contents/Resources/mlx-swift_Cmlx.bundle/Contents/Resources/default.metallib
 [ -f "$SRC" ] || { echo "no app build at $SRC: run Scripts/build-app.sh Release first" >&2; exit 1; }
 for d in .build/arm64-apple-macosx/release .build/arm64-apple-macosx/debug; do
   mkdir -p "$d"; cp "$SRC" "$d/mlx.metallib"

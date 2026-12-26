@@ -1,3 +1,4 @@
+// Modified by Marmot Go contributors from Omni 0.24.3.
 import CoreML
 import CryptoKit
 import Foundation
