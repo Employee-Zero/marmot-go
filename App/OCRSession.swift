@@ -2207,7 +2207,7 @@ final class OCRSession {
             guard let data = rep.representation(using: .png, properties: [:]) else { return nil }
             let name = "\(url.deletingPathExtension().lastPathComponent)-p\(index + 1).png"
             let out = FileManager.default.temporaryDirectory
-                .appendingPathComponent("ai-finder-ocr-preview", isDirectory: true)
+                .appendingPathComponent("omni-ocr-preview", isDirectory: true)
             try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
             let file = out.appendingPathComponent(name)
             guard (try? data.write(to: file)) != nil else { return nil }

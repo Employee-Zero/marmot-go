@@ -167,7 +167,7 @@ public class ReleaseDownloader: NSObject, URLSessionDataDelegate, @unchecked Sen
     // MARK: Where a partial file's bytes came from
 
     /// On the file itself, so it cannot outlive or be parted from the bytes it describes.
-    private static let originName = "app.aifinderspotlight.mac.origin"
+    private static let originName = "io.hanxiao.omni.origin"
 
     private static func origin(of file: FileHandle) -> (url: String, tag: String)? {
         var buffer = [UInt8](repeating: 0, count: 4096)

@@ -17,10 +17,10 @@ struct OnboardingView: View {
         VStack(spacing: 18) {
             // The plain mole, through the same view as every status screen: one size, one colour.
             StatusGlyph(symbol: CenteredStatus.mole)
-            Text("Welcome to AI Finder & Spotlight")
+            Text("Welcome to AI Finder")
                 .font(.title).fontWeight(.semibold)
             // Names what downloads, so a second download right after install is not read as a mistake.
-            Text("AI Finder & Spotlight needs its search model before it can start.")
+            Text("AI Finder needs its search model before it can start.")
                 .font(.callout).foregroundStyle(.secondary)
                 .multilineTextAlignment(.center).frame(maxWidth: 440)
 

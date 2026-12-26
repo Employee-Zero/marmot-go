@@ -1,7 +1,7 @@
 """Assemble a local preview. Does not install, publish, or bundle model weights."""
 from pathlib import Path as P
 import sys, shutil, plistlib, subprocess as sp
-name="AI Finder & Spotlight"
+name="AI Finder"
 src=P(sys.argv[1])/'Contents/Resources'
 out=P(sys.argv[2])/(name+'.app')
 c=out/'Contents'
@@ -17,14 +17,18 @@ shutil.copytree('.build/release/swift-tokenizers_TokenizersFFI.bundle',r/'swift-
 shutil.copyfile(src/'mlx-swift_Cmlx.bundle/Contents/Resources/default.metallib',r/'default.metallib')
 (c/'MacOS/mlx.metallib').symlink_to('../Resources/default.metallib')
 exe=c/'MacOS'/name
-helper=c/'Helpers/ai-finder-cli'
+helper=c/'Helpers/omni'
+shutil.copy2(src.parent/'Helpers/omni-pages',c/'Helpers/omni-pages')
 for source,dest in [('OrbitDesktop',exe),('omni',helper)]:
  shutil.copyfile('.build/release/'+source,dest); dest.chmod(0o755)
 info=plistlib.loads(P('App/Info.plist').read_bytes())
-info.update(CFBundleExecutable=name,CFBundleIdentifier='app.aifinderspotlight.mac',
+old=plistlib.loads((src.parent/'Info.plist').read_bytes())
+if old.get('NSHumanReadableCopyright'):
+ info['NSHumanReadableCopyright']=old['NSHumanReadableCopyright']
+info.update(OmniLocalRevision="AI Finder 14", CFBundleExecutable=name,CFBundleIdentifier='io.hanxiao.omni',
  CFBundleName=name,CFBundleDisplayName=name,CFBundleIconFile='Orbit.icns',CFBundlePackageType='APPL',
  CFBundleDevelopmentRegion='en',CFBundleLocalizations=['en','zh-Hans'],CFBundleInfoDictionaryVersion='6.0',
- CFBundleShortVersionString='0.1.0',CFBundleVersion='1',LSMinimumSystemVersion='26.0',
+ CFBundleShortVersionString='0.24.3',CFBundleVersion='24314',LSMinimumSystemVersion='26.0',
  NSPrincipalClass='NSApplication',LSApplicationCategoryType='public.app-category.productivity',
  NSPhotoLibraryUsageDescription='Search photos and videos by their content.',
  NSLocalNetworkUsageDescription='Find and connect to linked Macs on the local network.',
@@ -32,7 +36,8 @@ info.update(CFBundleExecutable=name,CFBundleIdentifier='app.aifinderspotlight.ma
 for f in ['Desktop','Documents','Downloads']:
  info['NS'+f+'FolderUsageDescription']='Browse and search files you choose in '+f+'.'
 (c/'Info.plist').write_bytes(plistlib.dumps(info))
-sp.run(['codesign','-f','-s','-',helper],check=True)
-sp.run(['codesign','-f','-s','-','--entitlements','App/Omni.entitlements',out],check=True)
-sp.run(['codesign','--verify','--deep','--strict',out],check=True)
+signer=P(sys.argv[3]).read_text().strip()
+for dest,options in [(helper,[]),(out,['--entitlements','App/Omni.entitlements'])]:
+ sp.run(['codesign','-f','-s',signer,'--options','runtime',*options,dest],check=True)
+sp.run(['codesign','--verify','--deep','--strict','-R=identifier "io.hanxiao.omni" and certificate leaf = H"'+signer+'"',out],check=True)
 print(out.resolve())

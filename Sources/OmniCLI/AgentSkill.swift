@@ -52,17 +52,17 @@ enum AgentSkill {
 /// both (this file is in the app target too).
 enum CLIProtocol {
     /// On a tools/call: the caller is `omni`. The answer adds structuredContent and marks blocks.
-    static let cliKey = "app.aifinderspotlight.mac/cli"
+    static let cliKey = "io.hanxiao.omni/cli"
     /// On a content block: print it to stderr, not stdout.
-    static let stderrKey = "app.aifinderspotlight.mac/stderr"
+    static let stderrKey = "io.hanxiao.omni/stderr"
     /// On a tools/call from `omni`: the shell's folder, which a relative path argument is in.
-    static let cwdKey = "app.aifinderspotlight.mac/cwd"
+    static let cwdKey = "io.hanxiao.omni/cwd"
     /// On an image block: the file it is a picture of. `omni` saves the picture and prints where.
-    static let pictureKey = "app.aifinderspotlight.mac/picture"
+    static let pictureKey = "io.hanxiao.omni/picture"
     /// On a tool in tools/list: example arguments.
-    static let examplesKey = "app.aifinderspotlight.mac/examples"
+    static let examplesKey = "io.hanxiao.omni/examples"
     /// On a tool in tools/list: the parameter the bare words go to when none is required.
-    static let bareWordsKey = "app.aifinderspotlight.mac/bare"
+    static let bareWordsKey = "io.hanxiao.omni/bare"
 }
 
 /// A JSON object typed on the command line, sent as it was typed: JSONSerialization loses the order

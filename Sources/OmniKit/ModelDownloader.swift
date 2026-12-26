@@ -22,7 +22,7 @@ public final class ModelDownloader: ReleaseDownloader, @unchecked Sendable {
     public static func installDir(for model: EmbeddingModel) -> URL? {
         let fm = FileManager.default
         guard let appSup = try? fm.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true) else { return nil }
-        return appSup.appendingPathComponent("AI Finder & Spotlight/\(installName(for: model))")
+        return appSup.appendingPathComponent("Omni/\(installName(for: model))")
     }
 
     public static let repository = "hanxiao/omni-macos"

@@ -178,7 +178,7 @@ enum PerfScript {
             }
         case "share": SelectionShare.present(model.selectedURLsOrdered)   // what File > Share does
         case "cliptest":   // the clipboard history must never record Omni's own file copies
-            let pb = NSPasteboard(name: .init("app.aifinderspotlight.mac.cliptest"))
+            let pb = NSPasteboard(name: .init("io.hanxiao.omni.cliptest"))
             let files = (model.selectionOrdered.isEmpty ? [arg] : model.selectionOrdered).map { URL(fileURLWithPath: $0) }
             OmniPasteboard.copyFiles(files, text: files.map(\.path).joined(separator: "\n"), to: pb)
             let own = ClipboardMonitor.clip(from: pb) == nil
@@ -245,7 +245,7 @@ enum PerfScript {
         case "photodenied": model.showPhotoDenied = arg != "off"   // what a denied Photos request raises; off: dismissed
         case "updateprompt": Updater.promptForPerfScript(url: arg)   // the update offer, as a check that found one makes it
         case "sidebarscroll":   // scroll the main window's sidebar: top, bottom, or a fraction 0...1
-            if let w = NSApp.windows.first(where: { $0.isVisible && $0.toolbar != nil && $0.title == "AI Finder & Spotlight" }),
+            if let w = NSApp.windows.first(where: { $0.isVisible && $0.toolbar != nil && $0.title == "AI Finder" }),
                let outline = firstView(of: NSOutlineView.self, in: w.contentView), let sv = outline.enclosingScrollView {
                 let doc = sv.documentView?.bounds.height ?? 0, view = sv.contentView.bounds.height
                 let f = arg == "top" ? 0 : (arg == "bottom" ? 1 : (Double(arg) ?? 1))
@@ -277,7 +277,7 @@ enum PerfScript {
             }
             NotificationCenter.default.post(name: .omniPerfSettingsTab, object: arg)
         case "settingsscroll":  // scroll the Settings pane: top, bottom, or a fraction 0...1 (screenshots)
-            if let w = NSApp.windows.first(where: { $0.isVisible && $0.toolbar != nil && $0 !== NSApp.mainWindow && $0.title != "AI Finder & Spotlight" }),
+            if let w = NSApp.windows.first(where: { $0.isVisible && $0.toolbar != nil && $0 !== NSApp.mainWindow && $0.title != "AI Finder" }),
                let sv = Self.firstScrollView(in: w.contentView) {
                 let doc = sv.documentView?.bounds.height ?? 0, view = sv.contentView.bounds.height
                 let f = arg == "top" ? 0 : (arg == "bottom" ? 1 : (Double(arg) ?? 1))
@@ -411,7 +411,7 @@ enum PerfScript {
         case "quit":
             NSApp.terminate(nil)
         case "closemain":   // the red button on the main window
-            NSApp.windows.first { $0.title == "AI Finder & Spotlight" }?.performClose(nil)
+            NSApp.windows.first { $0.title == "AI Finder" }?.performClose(nil)
         case "linkpaircancel":  // the sheet's Cancel while connecting or showing a code
             model.link.cancelPairing()
         case "linkunlink":  // unlink linked Mac n, without the confirmation

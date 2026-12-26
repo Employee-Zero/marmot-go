@@ -3,19 +3,19 @@
 <plist version="1.0">
 <dict>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Omni asks QuickTime Player to open a recording at the moment that matched your search.</string>
+	<string>AI Finder asks QuickTime Player to open a recording at the moment that matched your search.</string>
 	<key>NSServices</key>
 	<array>
 		<dict>
 			<key>NSMenuItem</key>
 			<dict>
 				<key>default</key>
-				<string>Search in AI Finder &amp; Spotlight</string>
+				<string>Search in AI Finder</string>
 			</dict>
 			<key>NSMessage</key>
 			<string>searchOmni</string>
 			<key>NSPortName</key>
-			<string>AI Finder &amp; Spotlight</string>
+			<string>AI Finder</string>
 			<key>NSSendTypes</key>
 			<array>
 				<string>public.utf8-plain-text</string>

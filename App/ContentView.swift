@@ -1066,7 +1066,7 @@ struct EngineFailedView: View {
     var body: some View {
         VStack(spacing: 12) {
             Image(systemName: "exclamationmark.triangle").font(.system(size: 44, weight: .light)).foregroundStyle(.tertiary)
-            Text("AI Finder & Spotlight can\u{2019}t load its model").font(.title)
+            Text("AI Finder can\u{2019}t load its model").font(.title)
             HStack {
                 Button("Retry") { model.retryBootstrap() }.buttonStyle(.borderedProminent)
                 Button("Choose Model Folder\u{2026}") { pickModel() }
@@ -1116,8 +1116,8 @@ struct IndexNewerView: View {
     var body: some View {
         VStack(spacing: 12) {
             Image(systemName: "arrow.down.circle").font(.system(size: 44, weight: .light)).foregroundStyle(.tertiary)
-            Text("This index needs a newer AI Finder & Spotlight").font(.title)
-            Text("It was written by a newer version. Update AI Finder & Spotlight to open it.").foregroundStyle(.secondary)
+            Text("This index needs a newer AI Finder").font(.title)
+            Text("It was written by a newer version. Update AI Finder to open it.").foregroundStyle(.secondary)
                 .multilineTextAlignment(.center).frame(maxWidth: 460)
             Button("Check for Updates\u{2026}") { Updater.check(userInitiated: true) }
                 .buttonStyle(.borderedProminent).controlSize(.large)

@@ -11,7 +11,7 @@ import CryptoKit
 // stdout is the answer and nothing else; stderr is everything about it. Exit codes: 0 done,
 // 1 the command needs fixing, 2 Omni unavailable or failed, 130 interrupted (the default SIGINT).
 
-let bundleID = "app.aifinderspotlight.mac"
+let bundleID = "io.hanxiao.omni"
 
 enum Exit {
     static let ok: Int32 = 0
@@ -68,7 +68,7 @@ var mayLaunch = true
 
 func defaultSocketPath() -> String {
     let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-    return support.appendingPathComponent("AI Finder & Spotlight/omni.sock").path
+    return support.appendingPathComponent("Omni/omni.sock").path
 }
 
 struct NotRunning: Error {}
@@ -294,7 +294,7 @@ var requestID = 0
 }
 
 /// Where the pictures a command returns are saved: `$TMPDIR/omni-pictures`.
-let pictureFolder = FileManager.default.temporaryDirectory.appendingPathComponent("orbit-pictures", isDirectory: true)
+let pictureFolder = FileManager.default.temporaryDirectory.appendingPathComponent("omni-pictures", isDirectory: true)
 
 /// One returned picture as a JPEG file, named by its content: the same picture asked for twice is
 /// one file. Pictures saved more than a day ago are removed on the way.

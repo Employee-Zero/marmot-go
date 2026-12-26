@@ -70,7 +70,7 @@ public enum OCRCache {
         let base = (try? FileManager.default.url(for: .applicationSupportDirectory,
                                                  in: .userDomainMask, appropriateFor: nil, create: true))
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
-        return base.appendingPathComponent("AI Finder & Spotlight/Transcripts", isDirectory: true)
+        return base.appendingPathComponent("Omni/Transcripts", isDirectory: true)
     }
 
     public static var directory: URL {

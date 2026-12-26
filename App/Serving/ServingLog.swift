@@ -54,7 +54,7 @@ enum ServingScope: String, Sendable {
     case `public`
 }
 
-/// Serving's log: one plain line per event, appended to ~/Library/Logs/AI Finder & Spotlight/serving.log so it
+/// Serving's log: one plain line per event, appended to ~/Library/Logs/Omni/serving.log so it
 /// outlives the app and can be grepped, tailed or attached to a report. The Serving tab shows the
 /// tail of the same lines, so what the user copies from the tab matches the file byte for byte.
 ///
@@ -68,7 +68,7 @@ final class ServingLogFile: @unchecked Sendable {
     /// launches wrote their bind failures into the user's file.
     static let url: URL = isolatedDir.map { URL(fileURLWithPath: $0).appendingPathComponent("serving.log") }
         ?? FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Logs/AI Finder & Spotlight/serving.log")
+            .appendingPathComponent("Logs/Omni/serving.log")
 
     /// The `-omni.dbDir` launch argument, which is what makes a run isolated (see
     /// `AppModel.isolatedByLaunchArgument`, read the same way).

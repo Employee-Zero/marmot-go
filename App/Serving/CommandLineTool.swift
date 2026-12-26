@@ -6,13 +6,13 @@ import Foundation
 /// replace the command with the app; a moved app shows the link as stale, to be installed again.
 enum CommandLineTool {
     nonisolated static var bundledPath: String {
-        Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/ai-finder-cli").path
+        Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/omni").path
     }
 
     nonisolated static var linkPath: String {
         let args = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
         let dir = (args["omni.cliLinkDir"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "/usr/local/bin"
-        return (dir as NSString).appendingPathComponent("ai-finder-cli")
+        return (dir as NSString).appendingPathComponent("omni")
     }
 
     /// SKILL.md for the command, rendered from the MCP tools themselves (AgentSkill) - the same

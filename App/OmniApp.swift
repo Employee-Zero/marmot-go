@@ -50,7 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// on the app's own class - the one call every quit makes - asks each sheet's owner to close it
     /// (`dismissSheetsForQuit`), and runs once none is attached: at most a second and a half later.
     /// Nothing a sheet holds outlives a quit anyway.
-    static let dismissSheetsForQuit = Notification.Name("app.aifinderspotlight.mac.dismissSheetsForQuit")
+    static let dismissSheetsForQuit = Notification.Name("io.hanxiao.omni.dismissSheetsForQuit")
 
     private static func letQuitEndSheets() {
         guard let app = NSApp, let cls = object_getClass(app) else { return }
@@ -134,7 +134,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// instance comes forward even if its window is hidden. `NSRunningApplication.activate()` is
     /// NOT a reopen (the same fact the chaos suite records), so activation alone leaves a
     /// close-to-hide window hidden and the double-click appears to do nothing.
-    static let reopenNotification = Notification.Name("app.aifinderspotlight.mac.reopen")
+    static let reopenNotification = Notification.Name("io.hanxiao.omni.reopen")
 
     /// ONE INSTANCE PER INDEX, enforced here as well as in Info.plist.
     ///
@@ -294,7 +294,7 @@ struct OmniApp: App {
     @State private var showGoToFolder = false
 
     var body: some Scene {
-        Window("AI Finder & Spotlight", id: "main") {
+        Window("AI Finder", id: "main") {
             ContentView()
                 .environment(model)
                 .environment(ocr)
@@ -411,7 +411,7 @@ private struct OmniCommands: Commands {
         // quitting - not a job that pins this Mac for minutes; it sat one slip below About,
         // and its real home is Settings > Performance, where it still is (in developer mode).
         CommandGroup(replacing: .appInfo) {
-            Button(BrowserText.ui("About AI Finder & Spotlight")) { showAbout() }
+            Button(BrowserText.ui("About AI Finder")) { showAbout() }
             Divider()
             Button("Check for Updates\u{2026}") { Updater.check(userInitiated: true) }
         }

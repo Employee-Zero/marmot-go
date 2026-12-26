@@ -36,7 +36,7 @@ struct AboutView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("AI Finder & Spotlight")
+            .accessibilityLabel("AI Finder")
             .accessibilityIdentifier("about.logo")
 
             // Always laid out, so the window does not change size under the pointer on the fifth
@@ -48,7 +48,7 @@ struct AboutView: View {
                 .accessibilityHidden(!model.developerMode)
                 .accessibilityIdentifier("about.developerMode")
 
-            Text("AI Finder & Spotlight").font(.headline).padding(.top, 6)
+            Text("AI Finder").font(.headline).padding(.top, 6)
             Text("Version \(Self.version)").font(.subheadline).padding(.top, 2)
             Link("hanxiao.io/omni", destination: URL(string: "https://hanxiao.io/omni/")!)
                 .font(.subheadline).padding(.top, 12)
@@ -79,7 +79,7 @@ enum AboutWindow {
         // The system panel's chrome: a bare title bar over the content, close alone enabled.
         win.styleMask = [.titled, .closable, .fullSizeContentView]
         win.hidesOnDeactivate = false   // a panel's default; the system's About stays up
-        win.title = BrowserText.ui("About AI Finder & Spotlight")
+        win.title = BrowserText.ui("About AI Finder")
         win.titleVisibility = .hidden
         win.titlebarAppearsTransparent = true
         win.isMovableByWindowBackground = true

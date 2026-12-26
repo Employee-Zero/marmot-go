@@ -16,7 +16,7 @@ struct SettingsView: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            ActivityTab().tabItem { Label("Files", systemImage: "folder") }
+            ActivityTab().tabItem { Label("General", systemImage: "gearshape") }
                 .tag(SettingsTab.files)
             ContentTypesTab().tabItem { Label("Content", systemImage: "square.grid.2x2") }
                 .tag(SettingsTab.content)
@@ -305,6 +305,7 @@ private struct ActivityTab: View {
 
     var body: some View {
         Form {
+            LanguageSetting()
             Section {
                 ForEach(model.kindOrder, id: \.self) { kind in
                     orderRow(kind)
@@ -465,7 +466,7 @@ private struct ActivityTab: View {
             // Titled, then hidden: `Toggle("")` leaves VoiceOver reading an unnamed switch. And no
             // `.controlSize(.mini)` - every other switch in Settings is the default size, and two
             // switch sizes in one window is the kind of thing you see without being able to name it.
-            Toggle(k.title, isOn: Binding(get: { on }, set: { v in Task { await model.toggleKind(k, on: v) } }))
+            Toggle(BrowserText.ui(k.title), isOn: Binding(get: { on }, set: { v in Task { await model.toggleKind(k, on: v) } }))
                 .labelsHidden().toggleStyle(.switch)
         }
         .opacity(on ? 1 : 0.55)
@@ -1052,7 +1053,7 @@ private struct MemoryBreakdown: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("AI Finder & Spotlight is using")
+                Text("AI Finder is using")
                 Spacer()
                 Text(fmt(sample.total)).foregroundStyle(.secondary)
             }
