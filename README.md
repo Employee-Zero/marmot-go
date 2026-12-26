@@ -6,19 +6,50 @@
 
 Search your files by meaning, browse folders, launch apps and open websites from a global shortcut. File indexing and inference run on your Mac.
 
-## Using Marmot Go
+![Marmot Go browsing Atlas Studio in gallery view](docs/assets/readme/browser.png)
 
-- Use Smart Search in a folder or across the index. Change the scope without retyping your query.
-- Set a global shortcut under **Settings → Quick Search**. The floating search panel keeps the file browser in place. Add website aliases and web search templates there.
-- Browse files in gallery or list view. Use **View** to customize navigation buttons, sidebar items and text size.
-- Add folders in the sidebar’s Index section. Clipboard history and screenshot capture are optional.
+## Find a file by what you remember
+
+Add a folder to **Index** in the sidebar. Press **⌘F** and describe what you’re looking for. Try a subject from a document or a scene from a photo. Choose **Here** to narrow the search to the current folder or **All** to search across your index. The scope menu lists indexed locations and their file counts.
+
+![Smart Search scope menu showing the current folder and all indexed locations](docs/assets/readme/search-scopes.png)
+
+## Launch something without leaving your folder
+
+Choose a global shortcut in **Settings → Quick**. Press it from another app, start typing an app name and press **Return** to open it. Continue typing to refine the results or use the arrow keys to select another match. Your main browsing window keeps its place.
+
+![Quick Search finding Preview with its app icon and launch action](docs/assets/readme/quick-search.png)
+
+Under **Settings → Quick → Websites**, click **Add Website…** to give a site a short alias. Enter an address for direct access, or a search URL containing `{query}` to send words to that site. The **Applications** tab lets you assign app aliases too.
+
+<details><summary>Website shortcut settings</summary>
+
+![New website settings for an alias, search URL, browser and optional keyboard shortcut](docs/assets/readme/website-editor.png)
+
+</details>
+
+## Browse and organize
+
+- Browse in gallery or list view. Drag from empty space to select files. Grab any selected item to drag the group to Finder or another app that accepts files.
+- Use **⌘↑** for the enclosing folder. Under **View → Toolbar Items**, choose which navigation and search controls to show. The View menu also controls sidebar items and text size.
+- Open **Help → Keyboard Shortcuts** for the full reference. Clipboard history and screenshot capture are optional.
 - Choose English, Simplified Chinese or System Default in **Settings → General**. New installations start in English.
+
+<details><summary>Customize the toolbar</summary>
+
+![View menu with independent Back, Enclosing Folder, Forward and Smart Search controls](docs/assets/readme/toolbar.png)
+
+</details>
 
 ## Installation and updates
 
-Marmot Go 1.0.0 targets Apple silicon and macOS 26 or later. Find public builds on the [Releases page](https://github.com/Employee-Zero/marmot-go/releases). When available, open the versioned DMG and drag **Marmot Go.app** into Applications. Quit the previous version before replacing it.
+**Requirements:** Apple silicon and macOS 26 or later.
 
-Marmot Go checks its own GitHub releases at launch, at most once a day after a successful check. Use **Marmot Go → Check for Updates…** to check manually. The app offers a link to download a newer stable version. Its preferences and data are independent, with the index under `~/Library/Application Support/Marmot Go` by default.
+1. Download [Marmot-Go-1.0.0.dmg](https://github.com/Employee-Zero/marmot-go/releases/download/v1.0.0/Marmot-Go-1.0.0.dmg).
+2. Open the disk image and drag **Marmot Go.app** into **Applications**. Quit any previous version first. This release is locally signed and has not been notarized by Apple. macOS may require **System Settings → Privacy & Security → Open Anyway** on first launch.
+3. Open Marmot Go, choose a model, and add the folders you want to search. The model downloads separately from the app.
+
+Marmot Go checks its own GitHub releases at launch, at most once a day after a successful check. Choose **Marmot Go → Check for Updates…** for a manual check. Models, preferences and the file index persist across app updates. The default index location is `~/Library/Application Support/Marmot Go`.
 
 ## Models and licenses
 

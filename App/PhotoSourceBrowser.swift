@@ -94,18 +94,18 @@ struct PhotoSourceBrowser: View {
                 ForEach(sorted, id: \.path) { hit in
                     VStack(spacing: 6) {
                         Thumbnail(path: hit.path, side: 96, corner: Design.cornerSmall)
-                            .galleryTile(selected == hit.path)
+                            .galleryTile(model.selectedPaths.contains(hit.path))
                         Text((hit.path as NSString).lastPathComponent).readingFont()
                             .lineLimit(2).truncationMode(.middle).help((hit.path as NSString).lastPathComponent).multilineTextAlignment(.center)
-                            .galleryName(selected == hit.path)
+                            .galleryName(model.selectedPaths.contains(hit.path))
                     }
                     .frame(maxWidth: .infinity)
                     .padding(1)
                     .contentShape(.rect)
-                    .fileDragSource { select(hit.path); return [hit.path] }   // see FileDrag
+                    .fileDragSource { model.dragPaths(for: hit.path) }
                     .reportResultFrame(hit.path, in:"orbit.viewport",view:"grid")
                     .onTapGesture(count: 2) { PhotoActions.open(hit.path) }
-                    .simultaneousGesture(TapGesture().onEnded { select(hit.path) })
+                    .simultaneousGesture(TapGesture().onEnded { clicked(hit.path) })
                     .contextMenu { menu(hit) }
                     .id(hit.path)
                 }
@@ -115,7 +115,7 @@ struct PhotoSourceBrowser: View {
             }
             .padding(14)
         }
-        .modifier(ClearBrowserBlank(table:false) { selected = nil })
+        .modifier(BrowserSelection { selected = $0 })
         .onChange(of: selected) { _, p in
             if let p { withAnimation(.easeOut(duration: 0.12)) { proxy.scrollTo(p) } }
         }
@@ -139,7 +139,7 @@ struct PhotoSourceBrowser: View {
             // selection AND the right-click highlight full-bleed and square, `.inset` draws both
             // rounded, which is the style Finder uses.
             List(sorted, id: \.path, selection: $selected) { hit in
-                let isSelected = selected == hit.path
+                let isSelected = model.selectedPaths.contains(hit.path)
                 let lit = isSelected && controlActive == .key
                 HStack(spacing: 0) {
                     Thumbnail(path: hit.path, side: BrowserMetrics.icon, corner: 3)
@@ -160,9 +160,10 @@ struct PhotoSourceBrowser: View {
                 .padding(.trailing, BrowserMetrics.rowTrail)
                 .reportsCellsMaxX($rowCellsMaxX)
                 .contentShape(RoundedRectangle(cornerRadius: BrowserMetrics.selectionRadius))
-                .fileDragSource { select(hit.path); return [hit.path] }   // see FileDrag
+                .fileDragSource { model.dragPaths(for: hit.path) }
+                .reportResultFrame(hit.path, in:"orbit.viewport",view:"list")
                 .onTapGesture(count: 2) { PhotoActions.open(hit.path) }
-                .simultaneousGesture(TapGesture().onEnded { select(hit.path) })
+                .simultaneousGesture(TapGesture().onEnded { clicked(hit.path) })
                 .contextMenu { menu(hit) }
                 .listRowSeparator(.hidden)
                 .listRowBackground(
@@ -175,7 +176,7 @@ struct PhotoSourceBrowser: View {
             // Arrow keys, since the List no longer owns the selection.
             .onChange(of: selected) { _, p in if let p { proxy.scrollTo(p) } }
             .environment(\.defaultMinListRowHeight, BrowserMetrics.rowHeight)
-            .modifier(ClearBrowserBlank(table:true) { selected = nil })
+            .modifier(BrowserSelection { selected = $0 })
             .modifier(SoftTopScrollEdge(underHeader: true))
             .alternatingRowBackgrounds()
             .listStyle(.inset)
@@ -186,6 +187,11 @@ struct PhotoSourceBrowser: View {
     /// photo offers, whichever list it was reached from.
     @ViewBuilder private func menu(_ hit: SearchHit) -> some View {
         FileMenuItems(path: hit.path, kind: hit.fileKind)
+    }
+
+    private func clicked(_ path: String) {
+        model.browserClick(path, order: sorted.map(\.path))
+        selected = model.selection
     }
 
     private func select(_ path: String) {

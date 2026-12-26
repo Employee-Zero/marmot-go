@@ -311,8 +311,9 @@ struct FolderBrowser: View {
                 // nothing - so the selection is set and drawn here. Finder's treatment exactly:
                 // the whole row filled with the accent colour and every label turned white.
                 // Drags the file or folder out of Omni, Finder-style (see FileDrag). The browser
-                // selects one row, so a drag carries the row it starts on.
-                .fileDragSource { select(entry); return [entry.url.path] }
+                // keeps the whole selection when the dragged row is selected.
+                .fileDragSource { model.dragPaths(for: entry.url.path) }
+                .reportResultFrame(entry.url.path, in:"orbit.viewport",view:"list")
                 .onTapGesture(count: 2) { activate(entry) }
                 .simultaneousGesture(TapGesture().onEnded { clicked(entry) })
                 .contextMenu { menu(entry) }
@@ -341,7 +342,7 @@ struct FolderBrowser: View {
             // to it either.
             .onChange(of: selected) { _, url in if let url { proxy.scrollTo(url) } }
             .environment(\.defaultMinListRowHeight, BrowserMetrics.rowHeight)
-            .modifier(ClearBrowserBlank(table:true) { selected = nil })
+            .modifier(BrowserSelection { selected = $0.map { URL(fileURLWithPath: $0) } })
             .modifier(SoftTopScrollEdge(underHeader: true))
             .alternatingRowBackgrounds()
             // INSET, for the right-click highlight - see the note on `listCore` above, which is
@@ -439,7 +440,7 @@ struct FolderBrowser: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .padding(6)
                     .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    .fileDragSource { select(entry); return [entry.url.path] }
+                    .fileDragSource { model.dragPaths(for: entry.url.path) }
                     .reportResultFrame(entry.url.path, in:"orbit.viewport",view:"grid")
                     .onTapGesture(count: 2) { activate(entry) }
                     .simultaneousGesture(TapGesture().onEnded { clicked(entry) })
@@ -452,7 +453,7 @@ struct FolderBrowser: View {
             }
             .padding(14)
         }
-        .modifier(ClearBrowserBlank(table:false) { selected = nil })
+        .modifier(BrowserSelection { selected = $0.map { URL(fileURLWithPath: $0) } })
         .onChange(of: selected) { _, url in
             if let url { withAnimation(.easeOut(duration: 0.12)) { proxy.scrollTo(url) } }
         }
@@ -481,14 +482,8 @@ struct FolderBrowser: View {
     /// File menu, Quick Look - so without this half of it a browsed file could be clicked but not
     /// acted on from anywhere outside this view.
     private func clicked(_ entry: Entry) {
-        let flags = NSEvent.modifierFlags
-        ContentKeyMonitor.takeKeyboard()
-        if flags.contains(.command) {
-            model.toggleSelection(entry.url.path)
-            selected = sorted.first { $0.url.path == model.selection }?.url
-        } else if flags.contains(.shift), let anchor = selected, let a = sorted.firstIndex(where: { $0.url == anchor }), let b = sorted.firstIndex(where: { $0.url == entry.url }) {
-            model.selectPaths(sorted[min(a,b)...max(a,b)].map { $0.url.path })
-        } else { select(entry) }
+        model.browserClick(entry.url.path, order: sorted.map { $0.url.path })
+        selected = model.selection.map { URL(fileURLWithPath: $0) }
     }
 
     private func select(_ entry: Entry) {

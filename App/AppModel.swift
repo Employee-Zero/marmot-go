@@ -872,7 +872,8 @@ final class AppModel {
     private(set) var selectionOrdered: [String] = []
     private func refreshSelectionOrdered() {
         let ordered = selectedPaths.isEmpty ? [] : results.filter { selectedPaths.contains($0.path) }.map(\.path)
-        let next = ordered.isEmpty ? (selection.map { [$0] } ?? []) : ordered
+        let remaining = selectedPaths.subtracting(ordered)
+        let next = selectedPaths.isEmpty ? (selection.map { [$0] } ?? []) : ordered + remaining.sorted()
         if next != selectionOrdered { selectionOrdered = next }
         let menu = MenuSelection(
             hasSelection: selection != nil,
@@ -1113,6 +1114,22 @@ final class AppModel {
         }
         selectionAnchor = path
     }
+    /// Browser order can differ from the ranked search results.
+    func browserClick(_ path: String, order: @autoclosure () -> [String],
+                      modifiers: NSEvent.ModifierFlags? = nil) {
+        let flags = modifiers ?? NSApp.currentEvent?.modifierFlags ?? NSEvent.modifierFlags
+        ContentKeyMonitor.takeKeyboard()
+        if flags.contains(.command) {
+            toggleSelection(path)
+        } else if flags.contains(.shift), let anchor = selectionAnchor ?? selection {
+            let paths = order()
+            if let first = paths.firstIndex(of: anchor), let last = paths.firstIndex(of: path) {
+                selectedPaths = Set(paths[min(first, last)...max(first, last)])
+                selection = path
+            } else { selectSingle(path) }
+        } else { selectSingle(path) }
+    }
+
     /// Shift-click: select the contiguous range (in result order) from the anchor to `path`.
     func extendSelection(to path: String) {
         let r = results
@@ -1130,7 +1147,7 @@ final class AppModel {
         // Called on every drag tick; an unchanged set must not notify every row and the menu bar.
         if selectedPaths != paths { selectedPaths = paths }
         if selection == nil || !paths.contains(selection!) {
-            selection = results.first { paths.contains($0.path) }?.path
+            selection = results.first { paths.contains($0.path) }?.path ?? paths.min()
         }
         selectionAnchor = selection
     }

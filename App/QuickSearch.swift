@@ -50,7 +50,7 @@ final class QuickSearch: ObservableObject {
         preview = false
         choice = webExpanded ? (rows.first { $0.section == "Search web" }?.id ?? "") : ""
     }
-    @Published var focus = UUID()
+    func focusInput() { panel?.focusInput() }
     private var debounce: Task<Void,Never>?
 
     func install(_ model: AppModel) {
@@ -147,7 +147,7 @@ final class QuickSearch: ObservableObject {
         }
         p.makeKeyAndOrderFront(nil)
         if !query.isEmpty { update(query) }
-        DispatchQueue.main.async { self.focus = UUID() }
+        p.focusInput(selectAll: true)
     }
     func dismiss() {
         debounce?.cancel()
@@ -274,12 +274,33 @@ final class QuickSearch: ObservableObject {
     }
 }
 
-private final class SearchPanel: NSPanel {
+final class SearchPanel: NSPanel {
+    weak var input: NSTextField?
+
+    func focusInput(selectAll: Bool = false) {
+        guard let input, input.window === self else { return }
+        if input.currentEditor() == nil || firstResponder !== input.currentEditor() {
+            guard makeFirstResponder(input) else { return }
+            if let editor = input.currentEditor() as? NSTextView {
+                editor.setSelectedRange(NSRange(location: (editor.string as NSString).length, length: 0))
+            }
+        }
+        if selectAll { input.currentEditor()?.selectAll(nil) }
+    }
+
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
     override func sendEvent(_ e: NSEvent) {
-        if e.type == .keyDown, (firstResponder as? NSTextView)?.hasMarkedText() != true,
-           QuickSearch.shared.handle(e) { return }
+        if e.type == .keyDown, (firstResponder as? NSTextView)?.hasMarkedText() != true {
+            if QuickSearch.shared.handle(e) { return }
+            // Results and previews can acquire focus. Route typing and deletion back
+            // to the native field editor, preserving normal AppKit key interpretation.
+            if e.modifierFlags.intersection([.command, .control]).isEmpty,
+               e.keyCode == 51 || e.keyCode == 117 ||
+               e.characters?.unicodeScalars.contains(where: { !CharacterSet.controlCharacters.contains($0) && !(0xF700...0xF8FF).contains($0.value) }) == true {
+                focusInput()
+            }
+        }
         super.sendEvent(e)
     }
     override func resignKey() {

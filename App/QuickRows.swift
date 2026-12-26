@@ -82,11 +82,53 @@ extension QuickSearch {
     }
 }
 
+// The same AppKit editor lives through result refreshes and panel resizes.
+struct PaletteSearchInput: NSViewRepresentable {
+    @ObservedObject var controller: QuickSearch
+
+    final class Field: NSTextField, NSTextFieldDelegate {
+        var edited: ((String) -> Void)?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let panel = window as? SearchPanel {
+                panel.input = self
+                panel.initialFirstResponder = self
+                if panel.isKeyWindow { panel.focusInput(selectAll: true) }
+            }
+        }
+
+        func controlTextDidChange(_ notification: Notification) {
+            edited?(stringValue)
+        }
+    }
+
+    func makeNSView(context: Context) -> Field {
+        let field = Field()
+        field.isBordered = false
+        field.drawsBackground = false
+        field.focusRingType = .none
+        field.usesSingleLineMode = true
+        field.font = .systemFont(ofSize: 18)
+        field.placeholderString = BrowserText.label("搜索应用、文件和网页", "Search apps, files and websites")
+        field.setAccessibilityLabel(field.placeholderString)
+        field.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        field.delegate = field
+        field.edited = controller.update
+        return field
+    }
+
+    func updateNSView(_ field: Field, context: Context) {
+        guard field.stringValue != controller.query,
+              (field.currentEditor() as? NSTextView)?.hasMarkedText() != true else { return }
+        field.stringValue = controller.query
+    }
+}
+
 struct QuickPalette: View {
     @ObservedObject var controller: QuickSearch
     @ObservedObject private var launcher = Launcher.shared
     let model: AppModel
-    @FocusState private var focused: Bool
     private var expanded: Bool { !controller.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private var progress: String {
         if let p = model.progress.timeDone { return BrowserText.ui("Indexing") + " \(Int(100 * p))%" }
@@ -96,13 +138,7 @@ struct QuickPalette: View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 Image(systemName: "magnifyingglass").font(.system(size: 18, weight: .medium)).foregroundStyle(.secondary)
-                TextField(BrowserText.label("搜索应用、文件和网页", "Search apps, files and websites"), text: Binding(get: { controller.query }, set: controller.update))
-                    .textFieldStyle(.plain).font(.system(size: 18)).focused($focused)
-                    .onAppear { focused = true }
-                    .onChange(of: controller.focus) {
-                        focused = true
-                        DispatchQueue.main.async { if let p = NSApp.keyWindow as? NSPanel, p.isFloatingPanel { (p.firstResponder as? NSTextView)?.selectAll(nil) } }
-                    }
+                PaletteSearchInput(controller: controller).frame(maxWidth: .infinity)
                 if model.isIndexing {
                     Text(progress).font(.system(size: 11,weight: .medium)).foregroundStyle(.secondary)
                         .padding(.horizontal, 8).padding(.vertical, 3).background(.quaternary,in: Capsule())
@@ -175,7 +211,7 @@ struct QuickPalette: View {
     @ViewBuilder private func icon(_ row: QuickRow, _ side: CGFloat) -> some View {
         switch row.action {
         case .file(let hit): Thumbnail(path: hit.path,side:side,corner:6).id(hit.path)
-        case .app(let app): Image(nsImage:NSWorkspace.shared.icon(forFile:app.id)).resizable().frame(width:side,height:side)
+        case .app(let app): PaletteAppIcon(path: app.id).frame(width:side,height:side)
         case .web(let site,_): SiteImage(site:site).frame(width:side,height:side)
         }
     }
@@ -192,7 +228,7 @@ struct QuickPalette: View {
             .background(selected ? Color(nsColor: .selectedContentBackgroundColor) : .clear,in:RoundedRectangle(cornerRadius:8))
             .contentShape(Rectangle())
             .onTapGesture(count:2) { controller.choice = row.id; controller.open() }
-            .onTapGesture { controller.choice = row.id; focused = true }
+            .onTapGesture { controller.choice = row.id; controller.focusInput() }
     }
     private func detail(_ row: QuickRow) -> some View {
         VStack(alignment:.leading,spacing:5) {
@@ -215,6 +251,31 @@ struct QuickPalette: View {
         }.padding(16).frame(maxWidth:.infinity,alignment:.leading)
     }
 }
+// Launch Services can take time to resolve a bundle icon. Keep that IPC out
+// of the search field's keystroke and result-rendering paths.
+private struct PaletteAppIcon: View {
+    let path: String
+    @State private var image: NSImage?
+
+    var body: some View {
+        Group {
+            if let image { Image(nsImage: image).resizable() }
+            else { Image(systemName: "app").resizable().foregroundStyle(.secondary) }
+        }
+        .task(id: path) {
+            let key = "launcher:" + path
+            if let cached = ThumbnailCache.shared.image(key) { image = cached; return }
+            image = nil
+            let icon = await Task.detached(priority: .userInitiated) { [path] in
+                NSWorkspace.shared.icon(forFile: path)
+            }.value
+            guard !Task.isCancelled else { return }
+            ThumbnailCache.shared.store(icon, key)
+            image = icon
+        }
+    }
+}
+
 private extension Array where Element == QuickRow {
     var filterFirstSections: [String] {
         var seen = Set<String>()

@@ -106,22 +106,22 @@ struct RecentsBrowser: View {
                 ForEach(sorted, id: \.path) { item in
                     VStack(spacing: 6) {
                         Thumbnail(path: item.path, side: 96, corner: Design.cornerSmall)
-                            .galleryTile(selected == item.path)
+                            .galleryTile(model.selectedPaths.contains(item.path))
                         HStack(alignment: .firstTextBaseline, spacing: 3) {
                             Text((item.path as NSString).lastPathComponent).readingFont()
                                 .lineLimit(2).truncationMode(.middle).help((item.path as NSString).lastPathComponent).multilineTextAlignment(.center)
                             CloudBadge(path: item.path)
                         }
-                        .galleryName(selected == item.path)
+                        .galleryName(model.selectedPaths.contains(item.path))
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .padding(1)
                     .contentShape(.rect)
                     .help(item.path)
-                    .fileDragSource { select(item.path); return [item.path] }   // see FileDrag
+                    .fileDragSource { model.dragPaths(for: item.path) }
                     .reportResultFrame(item.path, in:"orbit.viewport",view:"grid")
                     .onTapGesture(count: 2) { PhotoActions.open(item.path) }
-                    .simultaneousGesture(TapGesture().onEnded { select(item.path) })
+                    .simultaneousGesture(TapGesture().onEnded { clicked(item.path) })
                     .contextMenu { FileMenuItems(path: item.path, kind: item.kind) }
                     .id(item.path)
                 }
@@ -131,7 +131,7 @@ struct RecentsBrowser: View {
             }
             .padding(14)
         }
-        .modifier(ClearBrowserBlank(table:false) { selected = nil })
+        .modifier(BrowserSelection { selected = $0 })
         .onChange(of: selected) { _, p in
             if let p { withAnimation(.easeOut(duration: 0.12)) { proxy.scrollTo(p) } }
         }
@@ -149,7 +149,7 @@ struct RecentsBrowser: View {
     private var listCore: some View {
         ScrollViewReader { proxy in
         List(sorted, id: \.path, selection: $selected) { item in
-            let isSelected = selected == item.path
+            let isSelected = model.selectedPaths.contains(item.path)
             let lit = isSelected && controlActive == .key
             HStack(spacing: 0) {
                 Thumbnail(path: item.path, side: BrowserMetrics.icon, corner: 3)
@@ -173,9 +173,10 @@ struct RecentsBrowser: View {
             .reportsCellsMaxX($rowCellsMaxX)
             .contentShape(RoundedRectangle(cornerRadius: BrowserMetrics.selectionRadius))
             .help(item.path)
-            .fileDragSource { select(item.path); return [item.path] }   // see FileDrag
+            .fileDragSource { model.dragPaths(for: item.path) }
+                .reportResultFrame(item.path, in:"orbit.viewport",view:"list")
             .onTapGesture(count: 2) { PhotoActions.open(item.path) }
-            .simultaneousGesture(TapGesture().onEnded { select(item.path) })
+            .simultaneousGesture(TapGesture().onEnded { clicked(item.path) })
             .contextMenu { FileMenuItems(path: item.path, kind: item.kind) }
             .listRowSeparator(.hidden)
             .listRowBackground(
@@ -187,7 +188,7 @@ struct RecentsBrowser: View {
         }
         .onChange(of: selected) { _, p in if let p { proxy.scrollTo(p) } }
         .environment(\.defaultMinListRowHeight, BrowserMetrics.rowHeight)
-        .modifier(ClearBrowserBlank(table:true) { selected = nil })
+        .modifier(BrowserSelection { selected = $0 })
             .modifier(SoftTopScrollEdge(underHeader: true))
         .alternatingRowBackgrounds()
         .listStyle(.inset)
@@ -222,6 +223,11 @@ struct RecentsBrowser: View {
     private static func folderName(_ path: String) -> String {
         if path.hasPrefix("photos://") { return "Photos" }
         return ((path as NSString).deletingLastPathComponent as NSString).lastPathComponent
+    }
+
+    private func clicked(_ path: String) {
+        model.browserClick(path, order: sorted.map(\.path))
+        selected = model.selection
     }
 
     private func select(_ path: String) {
