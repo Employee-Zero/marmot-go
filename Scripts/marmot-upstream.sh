@@ -111,7 +111,9 @@ build() {
     cp "$metal" "$tests/mlx.metallib"
     cp "$metal" ".build/release/mlx.metallib"
     swift test --build-system native -c release --skip-build \
-        --filter 'OmniLinkTests|VectorStoreTests|StoreUpgradeStateTests|ModelPackTests|IdentifierLookupTests|PathTableTests|RowFileTests|VectorStoreFoldPersistTests'
+        --filter 'OmniLinkTests|VectorStoreTests|StoreUpgradeStateTests|ModelPackTests|IdentifierLookupTests|PathTableTests|RowFileTests'
+    MARMOT_HOSTED_STORE_STRESS=1 swift test --build-system native -c release --skip-build \
+        --filter VectorStoreFoldPersistTests
     python3 Orbit/assemble-local.py "$mount/Marmot Go.app" "$scratch" "$scratch/signing-identity"
     python3 Orbit/Checks/release.py "$bundle"
     bash Scripts/make_dmg.sh "$bundle"
