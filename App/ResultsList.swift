@@ -312,9 +312,11 @@ struct ResultsList<Footer: View>: View {
 
     // MARK: - Gallery
 
+    @AppStorage(GalleryGrid.spacingKey) private var spacingPreference = GalleryGrid.standardSpacing
+    private var gridSpacing: CGFloat { GalleryGrid.spacing(spacingPreference) }
     private let gridMin: CGFloat = 172
     private var gridColumns: Int {
-        GridColumns.count(width: gridWidth, minimum: gridMin, spacing: Design.gapLarge)
+        GridColumns.count(width: gridWidth, minimum: gridMin, spacing: gridSpacing)
     }
 
     /// The rows in the order they are drawn: each result, then an opened stack's other copies.
@@ -437,7 +439,7 @@ struct ResultsList<Footer: View>: View {
     private var gridView: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: gridMin, maximum: 220), spacing: Design.gapLarge)], spacing: Design.gapLarge) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: gridMin, maximum: 220), spacing: gridSpacing)], spacing: gridSpacing) {
                     ForEach(gridSections, id: \.start) { section in
                         Section {
                             ForEach(section.groups) { group in gridCell(group) }

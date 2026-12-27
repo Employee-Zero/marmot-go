@@ -30,7 +30,7 @@ Under **Settings → Quick → Websites**, click **Add Website…** to give a si
 
 ## Browse and organize
 
-- Browse in gallery or list view. Drag from empty space to select files and folders. Grab any selected item to drag the group to Finder or another app that accepts files.
+- Browse in gallery or list view. In gallery view, press **⌘J** to adjust the space between icons. Drag from empty space to select files and folders. Grab any selected item to drag the group to Finder or another app that accepts files.
 - Use **⌘↑** for the enclosing folder. Under **View → Toolbar Items**, choose which navigation and search controls to show. The View menu also controls sidebar items and text size.
 - Open **Help → Keyboard Shortcuts** for the full reference. Clipboard history and screenshot capture are optional.
 - Choose English, Simplified Chinese or System Default in **Settings → General**. New installations start in English.
