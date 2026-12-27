@@ -315,8 +315,8 @@ extension ReleaseDownloader {
         "small-tokenizer_config.json": (390, "c3df92f019f31d77889b0a01baea0441d5f47400d99546f1f0190c5ff0b600ee"),
     ]
 
-    func pinned(_ file: String, from url: URL?, into dir: URL, key: String? = nil, attempts: Int = 6) async throws {
-        guard let url, let (size, digest) = Self.pins[key ?? url.lastPathComponent] else {
+    func pinned(_ file: String, from url: URL?, into dir: URL, key: String? = nil, attempts: Int = 6, integrity: (Int64, String)? = nil) async throws {
+        guard let url, let (size, digest) = integrity ?? Self.pins[key ?? url.lastPathComponent] else {
             throw OmniError.model("Unsupported model asset: \(file)")
         }
         try await fetch(file, from: [url], bytes: size, into: dir, attempts: attempts,
