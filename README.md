@@ -45,7 +45,7 @@ Under **Settings → Quick → Websites**, click **Add Website…** to give a si
 
 **Requirements:** Apple silicon and macOS 26 or later.
 
-1. Download [Marmot-Go-1.0.0.dmg](https://github.com/Employee-Zero/marmot-go/releases/download/v1.0.0/Marmot-Go-1.0.0.dmg).
+1. Download the DMG from the [latest stable release](https://github.com/Employee-Zero/marmot-go/releases/latest).
 2. Open the disk image and drag **Marmot Go.app** into **Applications**. Quit any previous version first. This release is locally signed and has not been notarized by Apple. macOS may require **System Settings → Privacy & Security → Open Anyway** on first launch.
 3. Open Marmot Go, choose a model, and add the folders you want to search. The model downloads separately from the app.
 
