@@ -50,5 +50,8 @@ for f in ['Desktop','Documents','Downloads']:
 signer=P(sys.argv[3]).read_text().strip()
 for dest,options in [(helper,[]),(pages,[]),(out,['--entitlements','App/Omni.entitlements'])]:
  sp.run(['codesign','-f','-s',signer,'--options','runtime',*options,dest],check=True)
-sp.run(['codesign','--verify','--deep','--strict','-R=identifier "'+identifier+'" and certificate leaf = H"'+signer+'"',out],check=True)
+requirement = 'identifier "' + identifier + '"'
+if signer != '-':
+ requirement += ' and certificate leaf = H"' + signer + '"'
+sp.run(['codesign','--verify','--deep','--strict','-R=' + requirement,out],check=True)
 print(out.resolve())
