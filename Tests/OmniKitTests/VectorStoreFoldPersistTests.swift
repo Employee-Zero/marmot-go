@@ -942,6 +942,13 @@ final class VectorStoreFoldPersistTests: XCTestCase {
     /// and quant<->bf16 mode flips, verified against a brute-force shadow model at every search.
     /// Deterministic (seeded); failure output includes the op index for replay.
     func testChaosRandomOpsAgainstShadow() throws {
+        // This long sequence hit a Metal command-buffer hang on the hosted macOS VM.
+        // Run the same operations and assertions on the CPU there; a Mac keeps its GPU path.
+        let previousOffGPU = OmniCompute.offGPU
+        if ProcessInfo.processInfo.environment["MARMOT_HOSTED_STORE_STRESS"] == "1" {
+            OmniCompute.offGPU = true
+        }
+        defer { OmniCompute.offGPU = previousOffGPU }
         let url = tempDB()
         let dim = 64
         var rng = Rng(s: 42)
