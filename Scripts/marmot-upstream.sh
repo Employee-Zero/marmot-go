@@ -55,12 +55,16 @@ prepare() {
     # through main as ordinary maintenance, before any upstream synchronization.
     git diff --quiet "$base" -- .github/workflows Scripts/marmot-upstream.sh Orbit App/Updater.swift App/OmniApp.swift ||
         { echo 'The update changes the release pipeline or updater. Review on main is required.' >&2; return 1; }
-    # The compiled images and Metal kernels come from the verified preceding Marmot release.
-    # An index/model format change also needs a separate migration and rollback review.
-    git diff --quiet "$release^{commit}" -- App/Assets.xcassets App/AppIcon.icon Package.swift Package.resolved \
-        Sources/OmniKit/StoreSchema.swift Sources/OmniKit/VectorStore.swift Sources/OmniKit/ModelCatalog.swift \
-        Sources/OmniKit/OmniEngine.swift ||
-        { echo 'Compiled resources, index or model compatibility need review.' >&2; return 1; }
+    # Compiled assets and the Metal kernels come from the verified preceding Marmot release.
+    git diff --quiet "$release^{commit}" -- App/Assets.xcassets App/AppIcon.icon Package.swift Package.resolved ||
+        { echo 'Compiled resources or dependencies need review.' >&2; return 1; }
+    # A maintainer must explicitly review changes that affect persisted search and model data.
+    # That review permits the merge to run the tests; it does not bypass any test or release gate.
+    if [[ "${REVIEWED:-false}" != true ]]; then
+        git diff --quiet "$release^{commit}" -- App/AppModel.swift App/ModelDownloads.swift \
+            Sources/OmniKit/{IDIndex,IndexRelocation,LexicalIndex,ModelDownloader,ModelFile,ModelPack,OmniEngine,PathTable,ReleaseDownloader,RowFile,StoreSchema,TokenTable,VectorStore,WeightStore}.swift ||
+            { echo 'Index or model compatibility needs review.' >&2; return 1; }
+    fi
     grep -q 'PRODUCT_BUNDLE_IDENTIFIER: com.github.employee-zero.marmot-go' project.yml
     grep -q 'appendingPathComponent("Marmot Go", isDirectory: true)' App/AppModel.swift
     command git diff --check "$base"
@@ -79,8 +83,10 @@ assert n == 1
 project.write_text(config)
 PY
     printf '%s\n' "$tag" > docs/upstream-version
-    printf '# Marmot Go %s\n\nIncludes compatible changes from [Omni %s](https://github.com/%s/releases/tag/%s). Marmot Go keeps its independent release channel and configuration.\n\nThe disk image is ad-hoc signed. See the [installation instructions](https://github.com/%s#installation-and-updates).\n' \
-        "$version" "${tag#v}" "$upstream" "$tag" "$repo" > "docs/releases/$version.md"
+    if [[ ! -s "docs/releases/$version.md" ]]; then
+        printf '# Marmot Go %s\n\nIncludes compatible changes from [Omni %s](https://github.com/%s/releases/tag/%s). Marmot Go keeps its independent release channel and configuration.\n\nThe disk image is ad-hoc signed. See the [installation instructions](https://github.com/%s#installation-and-updates).\n' \
+            "$version" "${tag#v}" "$upstream" "$tag" "$repo" > "docs/releases/$version.md"
+    fi
     git add project.yml docs/upstream-version "docs/releases/$version.md"
     git commit -m "Prepare Marmot Go $version with upstream $tag"
     git bundle create "$RUNNER_TEMP/candidate.bundle" HEAD "^$base"
@@ -96,13 +102,16 @@ build() {
     trap "hdiutil detach $(printf '%q' "$mount") >/dev/null" EXIT
     printf '%s\n' - > "$scratch/signing-identity"
     for check in Orbit/Checks/*.py; do python3 "$check"; done
-    bash Orbit/swift-build.sh
-    swift test --build-system native --jobs 3 -c release --force-resolved-versions \
-        --filter 'OmniLinkTests|VectorStoreTests|StoreUpgradeStateTests' \
-        -Xswiftc -gnone -Xswiftc -file-prefix-map -Xswiftc "$PWD=/src/orbit" \
-        -Xswiftc -debug-prefix-map -Xswiftc "$HOME=/home/build" \
-        -Xcc "-ffile-prefix-map=$PWD=/src/orbit" -Xcc "-ffile-prefix-map=$HOME=/home/build" \
-        -Xcxx "-ffile-prefix-map=$PWD=/src/orbit" -Xcxx "-ffile-prefix-map=$HOME=/home/build"
+    bash Orbit/swift-build.sh tests
+    # SwiftPM can compile MLX's C++ code without generating the Metal bundle.
+    # MLX looks beside the executable, including inside the XCTest bundle.
+    local metal="$mount/Marmot Go.app/Contents/Resources/default.metallib"
+    local tests=".build/release/OmniPackageTests.xctest/Contents/MacOS"
+    [[ -s "$metal" && -d "$tests" ]]
+    cp "$metal" "$tests/mlx.metallib"
+    cp "$metal" ".build/release/mlx.metallib"
+    swift test --build-system native -c release --skip-build \
+        --filter 'OmniLinkTests|VectorStoreTests|StoreUpgradeStateTests|ModelPackTests|IdentifierLookupTests|PathTableTests|RowFileTests|VectorStoreFoldPersistTests'
     python3 Orbit/assemble-local.py "$mount/Marmot Go.app" "$scratch" "$scratch/signing-identity"
     python3 Orbit/Checks/release.py "$bundle"
     bash Scripts/make_dmg.sh "$bundle"
