@@ -1,0 +1,118 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+repo=Employee-Zero/marmot-go
+upstream=hanxiao/omni-macos
+semver='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+origin=https://github.com/$repo.git
+
+prepare() {
+    local base tag version build reviewed
+    base=$(git rev-parse HEAD)
+    tag=$(gh api "repos/$upstream/releases/latest" --jq 'select(.draft == false and .prerelease == false) | .tag_name')
+    [[ "$tag" =~ $semver ]]
+    release=$(gh api "repos/$repo/releases/latest" --jq 'select(.draft == false and .prerelease == false) | .tag_name')
+    [[ "$release" =~ $semver ]]
+    git fetch --no-tags "$origin" "refs/tags/$release:refs/tags/$release"
+    git merge-base --is-ancestor "$release^{commit}" "$base"
+    git fetch --no-tags "https://github.com/$upstream.git" "refs/tags/$tag:refs/marmot/upstream/$tag"
+    source=$(git rev-parse "refs/marmot/upstream/$tag^{commit}")
+    previous_upstream=$(cat docs/upstream-version)
+    [[ "$previous_upstream" =~ $semver ]]
+    if git merge-base --is-ancestor "$source" "$base" && [[ "$previous_upstream" = "$tag" ]]; then
+        if [[ "$(sed -nE 's/^ +MARKETING_VERSION: "([^"]+)".*/\1/p' project.yml)" != "${release#v}" ]]; then
+            echo 'Main contains an unpublished candidate. See docs/upstream-maintenance.md.' >&2
+            return 1
+        fi
+        printf 'needed=false\n' >> "$GITHUB_OUTPUT"
+        echo "Already tracking $tag."
+        return
+    fi
+    git fetch --no-tags "https://github.com/$upstream.git" "refs/tags/$previous_upstream:refs/marmot/upstream/$previous_upstream"
+    git merge-base --is-ancestor "refs/marmot/upstream/$previous_upstream^{commit}" "$base"
+    git merge-base --is-ancestor "refs/marmot/upstream/$previous_upstream^{commit}" "$source"
+    previous_version=${release#v}
+    IFS=. read -r major minor patch <<< "$previous_version"
+    version="$major.$minor.$((patch+1))"
+    git config user.name "Marmot Go Release Bot"
+    git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+    if [[ "${REVIEWED:-false}" = true ]]; then
+        git fetch --no-tags "$origin" "refs/heads/review/upstream-$tag"
+        reviewed=$(git rev-parse 'FETCH_HEAD^{commit}')
+        git merge-base --is-ancestor "$base" "$reviewed"
+        git merge-base --is-ancestor "$source" "$reviewed"
+        git merge --ff-only "$reviewed"
+    else
+        git merge --no-ff --no-commit "$source"
+    fi
+    # Stop on changes to the updater or release automation. A deliberate update to these goes
+    # through main as ordinary maintenance, before any upstream synchronization.
+    git diff --quiet "$base" -- .github/workflows Scripts/marmot-upstream.sh Orbit App/Updater.swift ||
+        { echo 'The update changes the release pipeline or updater. Review on main is required.' >&2; return 1; }
+    # The compiled images and Metal kernels come from the verified preceding Marmot release.
+    # An index/model format change also needs a separate migration and rollback review.
+    git diff --quiet "$release^{commit}" -- App/Assets.xcassets App/AppIcon.icon Package.swift Package.resolved \
+        Sources/OmniKit/StoreSchema.swift Sources/OmniKit/VectorStore.swift Sources/OmniKit/ModelCatalog.swift \
+        Sources/OmniKit/OmniEngine.swift App/OmniApp.swift ||
+        { echo 'Compiled resources, index or model compatibility need review.' >&2; return 1; }
+    grep -q 'PRODUCT_BUNDLE_IDENTIFIER: com.github.employee-zero.marmot-go' project.yml
+    grep -q 'appendingPathComponent("Marmot Go", isDirectory: true)' App/AppModel.swift
+    command git diff --check "$base"
+    build=$(sed -nE 's/^ +CURRENT_PROJECT_VERSION: "([0-9]+)".*/\1/p' project.yml)
+    [[ "$build" =~ ^[0-9]+$ ]]
+    python3 - "$version" "$((build+1))" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+project = Path("project.yml")
+config, n = re.subn(r'(MARKETING_VERSION: )"[^"]+"', rf'\g<1>"{sys.argv[1]}"', project.read_text(), count=1)
+assert n == 1
+config, n = re.subn(r'(CURRENT_PROJECT_VERSION: )"[^"]+"', rf'\g<1>"{sys.argv[2]}"', config, count=1)
+assert n == 1
+project.write_text(config)
+PY
+    printf '%s\n' "$tag" > docs/upstream-version
+    printf '# Marmot Go %s\n\nIncludes compatible changes from [Omni %s](https://github.com/%s/releases/tag/%s). Marmot Go keeps its independent release channel and configuration.\n\nThe disk image is ad-hoc signed. See the [installation instructions](https://github.com/%s#installation-and-updates).\n' \
+        "$version" "${tag#v}" "$upstream" "$tag" "$repo" > "docs/releases/$version.md"
+    git add project.yml docs/upstream-version "docs/releases/$version.md"
+    git commit -m "Prepare Marmot Go $version with upstream $tag"
+    git bundle create "$RUNNER_TEMP/candidate.bundle" HEAD "^$base"
+    printf 'needed=true\nbase=%s\ncandidate=%s\nversion=%s\nprevious=%s\nupstream=%s\n' \
+        "$base" "$(git rev-parse HEAD)" "$version" "$previous_version" "$tag" >> "$GITHUB_OUTPUT"
+}
+
+build() {
+    local previous="$1" dmg="$2" scratch="$3"
+    local mount="$scratch/template" bundle="$scratch/Marmot Go.app"
+    mkdir -p "$mount"
+    hdiutil attach -nobrowse -noautoopen -readonly -mountpoint "$mount" "$previous"
+    trap 'hdiutil detach "$mount" >/dev/null' EXIT
+    printf '%s\n' - > "$scratch/signing-identity"
+    for check in Orbit/Checks/*.py; do python3 "$check"; done
+    bash Orbit/swift-build.sh
+    swift test --build-system native --jobs 3 -c release --force-resolved-versions \
+        --filter 'OmniLinkTests|VectorStoreTests|StoreUpgradeStateTests' \
+        -Xswiftc -gnone -Xswiftc -file-prefix-map -Xswiftc "$PWD=/src/orbit" \
+        -Xswiftc -debug-prefix-map -Xswiftc "$HOME=/home/build" \
+        -Xcc "-ffile-prefix-map=$PWD=/src/orbit" -Xcc "-ffile-prefix-map=$HOME=/home/build" \
+        -Xcxx "-ffile-prefix-map=$PWD=/src/orbit" -Xcxx "-ffile-prefix-map=$HOME=/home/build"
+    python3 Orbit/assemble-local.py "$mount/Marmot Go.app" "$scratch" "$scratch/signing-identity"
+    python3 Orbit/Checks/release.py "$bundle"
+    bash Scripts/make_dmg.sh "$bundle"
+    hdiutil verify "$dmg"
+    mkdir -p "$scratch/install"
+    hdiutil attach -nobrowse -noautoopen -readonly -mountpoint "$scratch/install" "$dmg"
+    (
+        trap 'hdiutil detach "$scratch/install" >/dev/null' EXIT
+        [[ "$(readlink "$scratch/install/Applications")" = /Applications ]]
+        python3 Orbit/Checks/release.py "$scratch/install/Marmot Go.app"
+    )
+    (cd "$(dirname "$dmg")" && shasum -a 256 "$(basename "$dmg")" > "$(basename "$dmg").sha256")
+}
+
+case "${1:-}" in
+    prepare) prepare ;;
+    build) build "$2" "$3" "$4" ;;
+    *) echo 'Usage: marmot-upstream.sh prepare | build PREVIOUS_DMG OUTPUT_DMG SCRATCH' >&2; exit 2 ;;
+esac

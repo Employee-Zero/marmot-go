@@ -1,0 +1,159 @@
+name: Marmot Go upstream updates
+on:
+  schedule:
+    - cron: '23 3 * * 1'
+  workflow_dispatch:
+    inputs:
+      reviewed:
+        description: Use a reviewed merge from review/upstream-vX.Y.Z for the latest upstream release
+        type: boolean
+        default: false
+
+concurrency:
+  group: marmot-stable-release
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  prepare:
+    if: github.repository == 'Employee-Zero/marmot-go' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      needed: ${{ steps.plan.outputs.needed }}
+      base: ${{ steps.plan.outputs.base }}
+      candidate: ${{ steps.plan.outputs.candidate }}
+      version: ${{ steps.plan.outputs.version }}
+      previous: ${{ steps.plan.outputs.previous }}
+      upstream: ${{ steps.plan.outputs.upstream }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEWED: ${{ inputs.reviewed }}
+        run: bash Scripts/marmot-upstream.sh prepare
+      - if: steps.plan.outputs.needed == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: candidate
+          path: ${{ runner.temp }}/candidate.bundle
+          if-no-files-found: error
+          retention-days: 7
+
+  build:
+    needs: prepare
+    if: needs.prepare.outputs.needed == 'true'
+    runs-on: macos-26
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: candidate
+          path: ${{ runner.temp }}
+      - name: Download and verify previous Marmot Go installer resources
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS: ${{ needs.prepare.outputs.previous }}
+        run: |
+          file="Marmot-Go-$PREVIOUS.dmg"
+          cd "$RUNNER_TEMP"
+          gh release download "v$PREVIOUS" --repo "$GITHUB_REPOSITORY" --pattern "$file" --pattern "$file.sha256"
+          wanted=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$PREVIOUS" --jq ".assets[] | select(.name == \"$file\") | .digest")
+          test "$wanted" = "sha256:$(shasum -a 256 "$file" | cut -d' ' -f1)"
+          shasum -a 256 -c "$file.sha256"
+      - name: Build, test and validate the installed DMG offline
+        env:
+          CANDIDATE: ${{ needs.prepare.outputs.candidate }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          PREVIOUS: ${{ needs.prepare.outputs.previous }}
+        run: |
+          git fetch --no-tags "$RUNNER_TEMP/candidate.bundle" HEAD
+          test "$(git rev-parse FETCH_HEAD)" = "$CANDIDATE"
+          git checkout --detach "$CANDIDATE"
+          command -v uv >/dev/null || brew install uv
+          bash Scripts/marmot-upstream.sh build "$RUNNER_TEMP/Marmot-Go-$PREVIOUS.dmg" "dist/Marmot-Go-$VERSION.dmg" "$RUNNER_TEMP"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: installer
+          path: dist/Marmot-Go-*.dmg*
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: [prepare, build]
+    if: needs.prepare.outputs.needed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          path: ${{ runner.temp }}/artifacts
+      - name: Verify and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ needs.prepare.outputs.base }}
+          CANDIDATE: ${{ needs.prepare.outputs.candidate }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          PREVIOUS: ${{ needs.prepare.outputs.previous }}
+        run: |
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$BASE"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "v$PREVIOUS"
+          git fetch --no-tags "$RUNNER_TEMP/artifacts/candidate/candidate.bundle" HEAD
+          test "$(git rev-parse FETCH_HEAD)" = "$CANDIDATE"
+          git merge-base --is-ancestor "$BASE" "$CANDIDATE"
+          git show "$CANDIDATE:docs/releases/$VERSION.md" > "$RUNNER_TEMP/notes.md"
+          cd "$RUNNER_TEMP/artifacts/installer"
+          dmg="Marmot-Go-$VERSION.dmg"
+          sha256sum -c "$dmg.sha256"
+          # Draft assets are verified before the version becomes visible to the updater.
+          gh release create "v$VERSION" "$dmg" "$dmg.sha256" --repo "$GITHUB_REPOSITORY" --draft \
+            --target main --title "Marmot Go $VERSION — AI-Powered Alternative to Mac Finder & Spotlight" \
+            --notes-file "$RUNNER_TEMP/notes.md"
+          id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.tag_name == \"v$VERSION\" and .draft) | .id")
+          digest=$(gh api "repos/$GITHUB_REPOSITORY/releases/$id/assets" --jq ".[] | select(.name == \"$dmg\") | .digest")
+          test "$digest" = "sha256:$(cut -d' ' -f1 "$dmg.sha256")"
+          cd "$GITHUB_WORKSPACE"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$BASE"
+          gh auth setup-git
+          git push --atomic origin "$CANDIDATE:refs/heads/main" "$CANDIDATE:refs/tags/v$VERSION"
+          gh api "repos/$GITHUB_REPOSITORY/releases/$id" -X PATCH -F draft=false -f make_latest=true --jq .html_url
+
+  notify:
+    if: ${{ always() && contains(needs.*.result, 'failure') }}
+    needs: [prepare, build, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Notify the repository owner once per open incident
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title='Marmot Go upstream update needs attention'
+          body="The upstream maintenance run stopped. Inspect the failing step before retrying or publishing the candidate. $RUN_URL"
+          issue=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 100 --json title,number --jq ".[] | select(.title == \"$title\") | .number" | head -1)
+          if [ -n "$issue" ]; then
+            gh issue comment "$issue" --repo "$GITHUB_REPOSITORY" --body "$body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body" --assignee "$OWNER"
+          fi
