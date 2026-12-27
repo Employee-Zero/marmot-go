@@ -137,7 +137,12 @@ public enum ScreenText {
         let w = Double(rects[0].width), h = Double(rects[0].height)
         /// What each piece owns along an axis: up to the middle of what it shares with the next.
         func bounds(_ starts: [Int], _ length: Double) -> [Double] {
-            [-Double.infinity] + (1 ..< starts.count).map { (Double(starts[$0] + starts[$0 - 1]) + length) / 2 } + [Double.infinity]
+            var edges = [-Double.infinity]
+            for (previous, next) in zip(starts, starts.dropFirst()) {
+                edges.append((Double(previous + next) + length) / 2)
+            }
+            edges.append(Double.infinity)
+            return edges
         }
         let bx = bounds(xs, w), by = bounds(ys, h)
         let slack = 4.0
