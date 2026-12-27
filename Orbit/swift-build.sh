@@ -10,7 +10,7 @@ for compiler in -Xcc -Xcxx; do
 done
 if [[ "${1:-}" == tests ]]; then
     # Build the test bundle and app products in one graph so SwiftPM does not compile the app twice.
-    nice -n 12 swift build "${FLAGS[@]}" --build-tests
+    nice -n 12 swift build "${FLAGS[@]}" -Xswiftc -enable-testing --build-tests
 else
     nice -n 12 swift build "${FLAGS[@]}" --product omni
     nice -n 12 swift build "${FLAGS[@]}" --product omni-pages
