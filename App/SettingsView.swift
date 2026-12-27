@@ -1564,8 +1564,8 @@ private struct AudioPartRow: View {
 
     var body: some View {
         if model.lacksAudioPart {
-            OptionalModelRow(title: "Audio and video part", name: "", installed: false, download: model.audioDownload, action: model.downloadAudioPart)
-                .help("\(ByteSize.file(model.modelVariant.audioBytes)). Omni downloads it when a folder holds a recording or a video.")
+            OptionalModelRow(title: BrowserText.label("音频和视频组件", "Audio and video component"), name: "", installed: false, download: model.audioDownload, action: model.downloadAudioPart)
+                .help(BrowserText.label("需要时下载，大小为 \(ByteSize.file(model.modelVariant.audioBytes))。", "Downloads when needed (\(ByteSize.file(model.modelVariant.audioBytes)))."))
         }
     }
 }

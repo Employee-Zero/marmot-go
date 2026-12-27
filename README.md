@@ -47,13 +47,13 @@ Under **Settings → Quick → Websites**, click **Add Website…** to give a si
 
 1. Download the DMG from the [latest stable release](https://github.com/Employee-Zero/marmot-go/releases/latest).
 2. Open the disk image and drag **Marmot Go.app** into **Applications**. Quit any previous version first. This release is locally signed and has not been notarized by Apple. macOS may require **System Settings → Privacy & Security → Open Anyway** on first launch.
-3. Open Marmot Go, choose a model, and add the folders you want to search. The model downloads separately from the app.
+3. Open Marmot Go, choose a model, and add the folders you want to search. The model downloads separately from the app. The audio and video component downloads when first needed.
 
 Marmot Go checks its own GitHub releases at launch, at most once a day after a successful check. Choose **Marmot Go → Check for Updates…** for a manual check. Models, preferences and the file index persist across app updates. The default index location is `~/Library/Application Support/Marmot Go`.
 
 ## Models and licenses
 
-The installer excludes the Jina model checkpoints. First-time semantic search needs a separate embedding model. Model downloads use the original Omni release assets for [embeddings v5.1](https://github.com/hanxiao/omni-macos/releases/tag/embed-weights-v5.1), [OCR v1](https://github.com/hanxiao/omni-macos/releases/tag/ocr-weights-v1) and [Decision v1](https://github.com/hanxiao/omni-macos/releases/tag/decision-weights-v1). The embedding fallback uses pinned Jina AI revisions on Hugging Face. Downloads are checked against SHA-256 hashes. Installed models remain in Application Support across updates. Decision requires at least 32 GB of unified memory. Availability depends on the upstream services.
+The installer excludes the Jina model checkpoints. First-time semantic search needs a separate embedding model. Model downloads use the original Omni release assets for [embeddings v5.1](https://github.com/hanxiao/omni-macos/releases/tag/embed-weights-v5.1-packed), [OCR v1](https://github.com/hanxiao/omni-macos/releases/tag/ocr-weights-v1) and [Decision v1](https://github.com/hanxiao/omni-macos/releases/tag/decision-weights-v1). The embedding fallback uses pinned Jina AI revisions on Hugging Face. Downloads are checked against SHA-256 hashes. Installed models remain in Application Support across updates. Decision requires at least 32 GB of unified memory. Availability depends on the upstream services.
 
 Jina AI licenses its [Nano](https://huggingface.co/jinaai/jina-embeddings-v5.1-omni-nano-retrieval-mlx), [Small](https://huggingface.co/jinaai/jina-embeddings-v5.1-omni-small-retrieval-mlx), [OCR](https://huggingface.co/jinaai/jina-ocr-v1) and [Decision](https://huggingface.co/jinaai/jina-decision-v1) weights under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Obtain separate permission for commercial use. Redistribution requires attribution, a license link and identification of modifications.
 
