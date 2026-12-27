@@ -15,7 +15,9 @@ for f in ['LICENSE','NOTICE','THIRD-PARTY-NOTICES.txt','CITATION.cff',src/'Asset
 shutil.copyfile('App/OmniLocal.icns',r/'OmniLocal.icns')
 shutil.copytree('Sources/OmniKit/Resources/ANE',r/'Omni_OmniKit.bundle/ANE')
 shutil.copytree('.build/release/swift-tokenizers_TokenizersFFI.bundle',r/'swift-tokenizers_TokenizersFFI.bundle')
-shutil.copyfile(src/'mlx-swift_Cmlx.bundle/Contents/Resources/default.metallib',r/'default.metallib')
+metal = src/'default.metallib'
+if not metal.is_file(): metal = src/'mlx-swift_Cmlx.bundle/Contents/Resources/default.metallib'
+shutil.copyfile(metal,r/'default.metallib')
 (c/'MacOS/mlx.metallib').symlink_to('../Resources/default.metallib')
 exe=c/'MacOS'/name
 helper=c/'Helpers/omni'
