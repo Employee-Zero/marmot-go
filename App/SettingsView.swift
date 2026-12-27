@@ -4,7 +4,7 @@ import AppKit
 import UniformTypeIdentifiers
 import OmniKit
 
-private enum SettingsTab: String, Hashable { case files, content, performance, storage, ocr, history, serving, quick }
+private enum SettingsTab: String, Hashable { case files, content, performance, storage, ocr, history, macs, serving, quick }
 
 struct SettingsView: View {
     // Selection is BOUND, not left to the TabView, purely so the live memory sampler can be gated
@@ -29,6 +29,8 @@ struct SettingsView: View {
                 .tag(SettingsTab.ocr)
             HistoryTab().tabItem { Label("History", systemImage: "clock.arrow.circlepath") }
                 .tag(SettingsTab.history)
+            LinkedMacsTab(isVisible: tab == .macs).tabItem { Label("Linked Macs", systemImage: "point.3.connected.trianglepath.dotted") }
+                .tag(SettingsTab.macs)
             ServingTab().tabItem { Label("Serving", systemImage: "network") }
                 .tag(SettingsTab.serving)
             QuickPreferences().tabItem { Label("Quick", systemImage: "keyboard") }
@@ -40,7 +42,7 @@ struct SettingsView: View {
         // NEVER TALLER THAN THE SCREEN (#30): Performance is ~1,150 pt and a 13-inch MacBook shows
         // ~900; past the screen's usable height a pane scrolls inside the window, as in System
         // Settings.
-        .frame(width: 556)
+        .frame(width: 620)
         .frame(maxHeight: Self.maxHeight)
         .fixedSize(horizontal: false, vertical: true)
         .background(KeepOnScreen())
