@@ -7,7 +7,7 @@ semver='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
 origin=https://github.com/$repo.git
 
 prepare() {
-    local base tag version build reviewed
+    local base tag version build reviewed head_version
     base=$(git rev-parse HEAD)
     tag=$(gh api "repos/$upstream/releases/latest" --jq 'select(.draft == false and .prerelease == false) | .tag_name')
     [[ "$tag" =~ $semver ]]
@@ -19,11 +19,17 @@ prepare() {
     source=$(git rev-parse "refs/marmot/upstream/$tag^{commit}")
     previous_upstream=$(cat docs/upstream-version)
     [[ "$previous_upstream" =~ $semver ]]
-    if git merge-base --is-ancestor "$source" "$base" && [[ "$previous_upstream" = "$tag" ]]; then
-        if [[ "$(sed -nE 's/^ +MARKETING_VERSION: "([^"]+)".*/\1/p' project.yml)" != "${release#v}" ]]; then
+    head_version="$(sed -nE 's/^ +MARKETING_VERSION: "([^"]+)".*/\1/p' project.yml)"
+    [[ "v$head_version" =~ $semver ]]
+    if [[ "$head_version" != "${release#v}" ]]; then
+        # An intentionally withdrawn release still owns its version. An unpublished
+        # candidate requires finishing the verified draft before starting another release.
+        if [[ "$(gh api "repos/$repo/releases/tags/v$head_version" --jq '.prerelease and (.draft | not)' 2>/dev/null)" != true ]]; then
             echo 'Main contains an unpublished candidate. See docs/upstream-maintenance.md.' >&2
             return 1
         fi
+    fi
+    if git merge-base --is-ancestor "$source" "$base" && [[ "$previous_upstream" = "$tag" ]]; then
         printf 'needed=false\n' >> "$GITHUB_OUTPUT"
         echo "Already tracking $tag."
         return
@@ -32,7 +38,7 @@ prepare() {
     git merge-base --is-ancestor "refs/marmot/upstream/$previous_upstream^{commit}" "$base"
     git merge-base --is-ancestor "refs/marmot/upstream/$previous_upstream^{commit}" "$source"
     previous_version=${release#v}
-    IFS=. read -r major minor patch <<< "$previous_version"
+    IFS=. read -r major minor patch <<< "$head_version"
     version="$major.$minor.$((patch+1))"
     git config user.name "Marmot Go Release Bot"
     git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

@@ -10,3 +10,5 @@ If a merge needs review, start a branch named `review/upstream-vX.Y.Z` at curren
 - If the push succeeded and the draft remains, confirm the tag points to the tested candidate and both asset digests match the workflow before publishing that draft. The stable download remains available during recovery.
 - To withdraw a published version from the in-app feed, mark it as a pre-release and promote the previous release as latest. Users who already installed it can quit Marmot Go and replace the application bundle with the preceding DMG. Leave Application Support and preferences in place. If a separately reviewed release introduced a data migration, restore a compatible backup before downgrading.
 - Revert a faulty integration with a new commit on `main`. Preserve public tags and history. For a corrected public build, publish a higher Marmot Go version.
+
+GitHub can disable scheduled workflows after 60 days without public repository activity. Re-enable the workflow in Actions if it is disabled due to inactivity.

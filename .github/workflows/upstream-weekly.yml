@@ -49,7 +49,7 @@ jobs:
   build:
     needs: prepare
     if: needs.prepare.outputs.needed == 'true'
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 60
     permissions:
       contents: read
@@ -82,6 +82,7 @@ jobs:
           git fetch --no-tags "$RUNNER_TEMP/candidate.bundle" HEAD
           test "$(git rev-parse FETCH_HEAD)" = "$CANDIDATE"
           git checkout --detach "$CANDIDATE"
+          xcodebuild -version
           command -v uv >/dev/null || brew install uv
           bash Scripts/marmot-upstream.sh build "$RUNNER_TEMP/Marmot-Go-$PREVIOUS.dmg" "dist/Marmot-Go-$VERSION.dmg" "$RUNNER_TEMP"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
