@@ -449,6 +449,21 @@ struct ContentView: View {
         return .none
     }
 
+    // MARK: - Query-language autocomplete
+
+    /// `chip` is rendered as a capsule after the label, the way the search field draws a
+    /// qualifier - an em dash between the words and the folder read as punctuation in a list that
+    /// is otherwise all chips.
+    struct Suggestion: Hashable {
+        let label: String
+        let completion: String
+        let icon: String
+        var chip: String? = nil
+    }
+
+    /// Typeahead for the search box: complete a partial qualifier key (`ty` -> `type:`) or a key's
+    /// values (`type:` -> image/video/...). Returns full-string completions - the text before the
+    /// active token is preserved, so selecting one keeps the rest of the query intact.
     private func searchSuggestions(_ raw: String) -> [Suggestion] {
         guard !model.literalQuery else { return [] }
         var out: [Suggestion] = []
