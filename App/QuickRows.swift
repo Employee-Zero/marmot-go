@@ -2,7 +2,7 @@ import SwiftUI
 import OmniKit
 
 enum QuickAction {
-    case file(SearchHit), app(LaunchApp), web(Website,String)
+    case file(SearchHit), app(LaunchApp), web(Website,String), setting(SystemSetting)
 }
 struct QuickRow: Identifiable {
     let section: String
@@ -16,6 +16,7 @@ struct QuickRow: Identifiable {
     }
     var id: String {
         if case .web(let site, _) = action { return section + site.id.uuidString }
+        if case .setting(let setting) = action { return section + setting.destination }
         return section + (path ?? "")
     }
     var name: String {
@@ -23,9 +24,11 @@ struct QuickRow: Identifiable {
         case .file(let hit): (hit.path as NSString).lastPathComponent
         case .web(let site, _): site.name
         case .app(let app): app.name
+        case .setting(let setting): BrowserText.label(setting.chineseTitle, setting.title)
         }
     }
     var subtitle: String {
+        if case .setting = action { return BrowserText.label("系统设置", "System Settings") }
         if case .web(let site,let words) = action {
             return site.alias + "   ·   " + (words.isEmpty ? (site.destination()?.host ?? "") : words)
         }
@@ -56,6 +59,7 @@ extension QuickSearch {
         if let site = exact {
             list.append(QuickRow(section: "Websites", action: .web(site, site.name.lowercased() == q ? "" : words)))
         }
+        list += SystemSetting.matching(input).map { QuickRow(section: "System Settings", action: .setting($0)) }
         let apps = store.applications(q)
         list += apps.map { QuickRow(section: "Applications", action: .app($0.0)) }
         var order: [String] = []
@@ -168,7 +172,7 @@ struct QuickPalette: View {
             }
     }
     private func sectionTitle(_ key: String) -> String {
-        let labels = ["Applications":"应用程序","Websites":"网页直达","Search web":"网页搜索",
+        let labels = ["System Settings":"系统设置","Applications":"应用程序","Websites":"网页直达","Search web":"网页搜索",
                       "Documents":"文稿","Images":"图片","Videos":"视频","Audio":"音频","Screenshots":"截屏","Files":"文件"]
         return BrowserText.label(labels[key] ?? key, key.uppercased())
     }
@@ -213,6 +217,12 @@ struct QuickPalette: View {
         case .file(let hit): Thumbnail(path: hit.path,side:side,corner:6).id(hit.path)
         case .app(let app): PaletteAppIcon(path: app.id).frame(width:side,height:side)
         case .web(let site,_): SiteImage(site:site).frame(width:side,height:side)
+        case .setting(let setting):
+            Image(systemName: setting.symbol)
+                .font(.system(size: side * 0.48, weight: .medium))
+                .foregroundStyle(Color.accentColor)
+                .frame(width: side, height: side)
+                .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: side * 0.2))
         }
     }
     private func rowView(_ row: QuickRow,selected: Bool) -> some View {
