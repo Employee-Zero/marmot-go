@@ -8,6 +8,11 @@ FLAGS=(--build-system native -c release -j 4 --force-resolved-versions -Xswiftc 
 for compiler in -Xcc -Xcxx; do
   FLAGS+=("$compiler" "-ffile-prefix-map=$PWD=/src/orbit" "$compiler" "-ffile-prefix-map=$HOME=/home/build")
 done
-nice -n 12 swift build "${FLAGS[@]}" --product omni
-nice -n 12 swift build "${FLAGS[@]}" --product omni-pages
-nice -n 12 swift build "${FLAGS[@]}" --product OrbitDesktop
+if [[ "${1:-}" == tests ]]; then
+    # Build the test bundle and app products in one graph so SwiftPM does not compile the app twice.
+    nice -n 12 swift build "${FLAGS[@]}" --build-tests
+else
+    nice -n 12 swift build "${FLAGS[@]}" --product omni
+    nice -n 12 swift build "${FLAGS[@]}" --product omni-pages
+    nice -n 12 swift build "${FLAGS[@]}" --product OrbitDesktop
+fi
