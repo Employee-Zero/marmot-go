@@ -238,6 +238,10 @@ final class QuickSearch: ObservableObject {
             dismiss()
             if reveal { model.revealInOmni([app.id]) }
             else { NSWorkspace.shared.openApplication(at: app.url,configuration:.init()) }
+        case .setting(let setting):
+            guard !reveal else { return }
+            dismiss()
+            NSWorkspace.shared.openAsync(setting.url)
         }
     }
     func handle(_ e: NSEvent) -> Bool {

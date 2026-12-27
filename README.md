@@ -16,7 +16,7 @@ Add a folder to **Index** in the sidebar. Press **⌘F** and describe what you�
 
 ## Launch something without leaving your folder
 
-Choose a global shortcut in **Settings → Quick**. Press it from another app, start typing an app name and press **Return** to open it. Continue typing to refine the results or use the arrow keys to select another match. Your main browsing window keeps its place.
+Choose a global shortcut in **Settings → Quick**. Press it from another app, start typing an app name and press **Return** to open it. Continue typing to refine the results or use the arrow keys to select another match. Your main browsing window keeps its place. Search for settings such as **Wi-Fi**, **Sound Input**, or **Full Disk Access** to open the matching System Settings page.
 
 ![Quick Search finding Preview with its app icon and launch action](docs/assets/readme/quick-search.png)
 
@@ -30,7 +30,7 @@ Under **Settings → Quick → Websites**, click **Add Website…** to give a si
 
 ## Browse and organize
 
-- Browse in gallery or list view. Drag from empty space to select files. Grab any selected item to drag the group to Finder or another app that accepts files.
+- Browse in gallery or list view. Drag from empty space to select files and folders. Grab any selected item to drag the group to Finder or another app that accepts files.
 - Use **⌘↑** for the enclosing folder. Under **View → Toolbar Items**, choose which navigation and search controls to show. The View menu also controls sidebar items and text size.
 - Open **Help → Keyboard Shortcuts** for the full reference. Clipboard history and screenshot capture are optional.
 - Choose English, Simplified Chinese or System Default in **Settings → General**. New installations start in English.

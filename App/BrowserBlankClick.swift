@@ -60,6 +60,7 @@ struct BrowserSelectionSurface: NSViewRepresentable {
         var owner: BrowserSelectionSurface?
         private var origin: CGPoint?
         private var base = Set<String>()
+        private var toggles = false
         private var band: CGRect? { didSet { needsDisplay = true } }
         nonisolated(unsafe) private var monitor: Any?
         override var isFlipped: Bool { true }
@@ -104,7 +105,8 @@ struct BrowserSelectionSurface: NSViewRepresentable {
                     hit = view.superview
                 }
                 origin = point
-                base = event.modifierFlags.intersection([.shift, .command]).isEmpty ? [] : owner.selection()
+                toggles = event.modifierFlags.contains(.command)
+                base = toggles || event.modifierFlags.contains(.shift) ? owner.selection() : []
                 ContentKeyMonitor.takeKeyboard()
                 return true
             }
@@ -113,7 +115,7 @@ struct BrowserSelectionSurface: NSViewRepresentable {
             if band != nil || max(area.width, area.height) >= 4 {
                 band = area
                 let hits = owner.frames.frames.compactMap { $0.value.intersects(area) ? $0.key : nil }
-                owner.apply(base.union(hits))
+                owner.apply(toggles ? base.symmetricDifference(hits) : base.union(hits))
             }
             if event.type == .leftMouseUp {
                 if band == nil { owner.apply(base) }

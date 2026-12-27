@@ -342,7 +342,7 @@ struct FolderBrowser: View {
             // to it either.
             .onChange(of: selected) { _, url in if let url { proxy.scrollTo(url) } }
             .environment(\.defaultMinListRowHeight, BrowserMetrics.rowHeight)
-            .modifier(BrowserSelection { selected = $0.map { URL(fileURLWithPath: $0) } })
+            .modifier(BrowserSelection(finish: updateActiveEntry))
             .modifier(SoftTopScrollEdge(underHeader: true))
             .alternatingRowBackgrounds()
             // INSET, for the right-click highlight - see the note on `listCore` above, which is
@@ -432,19 +432,16 @@ struct FolderBrowser: View {
                         }
                             .galleryName(isSelected)
                     }
-                    // TOP, NOT CENTRE. A name wraps to one line or two, so cells in a row are
-                    // different heights, and LazyVGrid centres the shorter ones - which puts their
-                    // icons lower than their neighbours' and reads as a ragged grid. Finder keeps
-                    // every icon on one line by reserving the name's space; pinning the cell to the
-                    // top of its row is the same result without guessing a fixed name height.
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .padding(6)
-                    .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    // A cell can be much wider than its folder icon and name. Register the
+                    // actual item before expanding the cell so dragging beside it starts a marquee.
+                    .contentShape(Rectangle())
                     .fileDragSource { model.dragPaths(for: entry.url.path) }
                     .reportResultFrame(entry.url.path, in:"orbit.viewport",view:"grid")
                     .onTapGesture(count: 2) { activate(entry) }
                     .simultaneousGesture(TapGesture().onEnded { clicked(entry) })
                     .contextMenu { menu(entry) }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .padding(6)
                     .id(entry.url)
                 }
             }
@@ -453,7 +450,7 @@ struct FolderBrowser: View {
             }
             .padding(14)
         }
-        .modifier(BrowserSelection { selected = $0.map { URL(fileURLWithPath: $0) } })
+        .modifier(BrowserSelection(finish: updateActiveEntry))
         .onChange(of: selected) { _, url in
             if let url { withAnimation(.easeOut(duration: 0.12)) { proxy.scrollTo(url) } }
         }
@@ -483,7 +480,11 @@ struct FolderBrowser: View {
     /// acted on from anywhere outside this view.
     private func clicked(_ entry: Entry) {
         model.browserClick(entry.url.path, order: sorted.map { $0.url.path })
-        selected = model.selection.map { URL(fileURLWithPath: $0) }
+        updateActiveEntry(model.selection)
+    }
+
+    private func updateActiveEntry(_ path: String?) {
+        selected = path.flatMap { path in sorted.first { $0.url.path == path }?.url }
     }
 
     private func select(_ entry: Entry) {

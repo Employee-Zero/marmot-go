@@ -39,7 +39,9 @@ enum ResultPath { static func isVirtual(_ path: String) -> Bool { !path.hasPrefi
     let pasteboard = NSPasteboard(name: .init(args[2]))
     let names = ["one", "two", "three", "four"]
     let root = URL(fileURLWithPath: args[3], isDirectory: true)
-    let files = names.map { root.appendingPathComponent($0 + ".txt").path }
+    let files = names.enumerated().map { index, name in
+        root.appendingPathComponent(index < 2 ? name : name + ".txt").path
+    }
     if args[1] == "receive" {
         let urls = pasteboard.readObjects(forClasses: [NSURL.self]) as? [URL] ?? []
         let expected = args.dropFirst(4).map { files[Int($0)!] }
@@ -48,7 +50,9 @@ enum ResultPath { static func isVirtual(_ path: String) -> Bool { !path.hasPrefi
             let destination = root.appendingPathComponent("received-" + url.lastPathComponent)
             if FileManager.default.fileExists(atPath: destination.path) { try FileManager.default.removeItem(at: destination) }
             try FileManager.default.copyItem(at: url, to: destination)
-            precondition(FileManager.default.contentsEqual(atPath: url.path, andPath: destination.path))
+            let source = url.hasDirectoryPath ? url.appendingPathComponent("child.txt") : url
+            let copy = url.hasDirectoryPath ? destination.appendingPathComponent("child.txt") : destination
+            precondition(FileManager.default.contentsEqual(atPath: source.path, andPath: copy.path))
         }
         return
     }
@@ -85,7 +89,8 @@ enum ResultPath { static func isVirtual(_ path: String) -> Bool { !path.hasPrefi
     }
     for i in files.indices { frames.frames[files[i]] = CGRect(x:10 + (i%2)*80,y:10 + (i/2)*70,width:65,height:50) }
     region(180,65,8,6);expect([0,1]);try deliver([0,1])
-    region(2,155,70,79,flags:.shift);expect([0,1,2])
+    region(2,155,70,79,flags:.shift);expect([0,1,2]);try deliver([0,1,2])
+    region(2,64,70,6,flags:.command);expect([1,2])
     region(240,180,240,180);expect([])
     precondition(!surface.track(event(.leftMouseDown,18,20)), "row drag was intercepted by marquee")
     for i in files.indices { frames.frames[files[i]] = CGRect(x:5,y:10 + i*24,width:380,height:20) }
@@ -103,8 +108,12 @@ try MainActor.assumeIsolated { try run() }
 """
 with tempfile.TemporaryDirectory() as directory:
     root = Path(directory)
-    for name in ("one","two","three","four"):
-        (root/(name+".txt")).write_text(name)
+    for name in ("one", "two"):
+        folder = root / name
+        folder.mkdir()
+        (folder / "child.txt").write_text(name)
+    for name in ("three", "four"):
+        (root / (name + ".txt")).write_text(name)
     main, binary = root/"main.swift", root/"check"
     main.write_text(source)
     subprocess.run(["swiftc",main,"-o",binary],check=True)
