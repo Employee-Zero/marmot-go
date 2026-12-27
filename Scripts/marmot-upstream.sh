@@ -93,7 +93,7 @@ build() {
     local mount="$scratch/template" bundle="$scratch/Marmot Go.app"
     mkdir -p "$mount"
     hdiutil attach -nobrowse -noautoopen -readonly -mountpoint "$mount" "$previous"
-    trap 'hdiutil detach "$mount" >/dev/null' EXIT
+    trap "hdiutil detach $(printf '%q' "$mount") >/dev/null" EXIT
     printf '%s\n' - > "$scratch/signing-identity"
     for check in Orbit/Checks/*.py; do python3 "$check"; done
     bash Orbit/swift-build.sh
