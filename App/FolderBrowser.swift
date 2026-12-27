@@ -111,7 +111,8 @@ struct FolderBrowser: View {
     @State private var rowCellsMaxX: CGFloat = 0
     /// The width the gallery's grid is laid out in; see `GridColumns`.
     @State private var gridWidth: CGFloat = 0
-    private static let gridMin: CGFloat = 88, gridSpacing: CGFloat = 8
+    @AppStorage(GalleryGrid.spacingKey) private var spacingPreference = GalleryGrid.standardSpacing
+    private var gridSpacing: CGFloat { GalleryGrid.spacing(spacingPreference) }
 
     private var keyNav: KeyNav? {
         let rows = sorted
@@ -120,7 +121,7 @@ struct FolderBrowser: View {
             count: rows.count,
             active: selected.flatMap { url in rows.firstIndex { $0.url == url } },
             columns: model.viewMode == .grid
-                ? GridColumns.count(width: gridWidth, minimum: Self.gridMin, spacing: Self.gridSpacing) : 1,
+                ? GridColumns.count(width: gridWidth, minimum: GalleryGrid.browserCellWidth, spacing: gridSpacing) : 1,
             name: { rows[$0].name },
             select: { i, _ in select(rows[i]) },
             open: { if let url = selected, let e = rows.first(where: { $0.url == url }) { activate(e) } },
@@ -407,8 +408,8 @@ struct FolderBrowser: View {
     private var gridBody: some View {
         ScrollViewReader { proxy in
         ScrollView {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: Self.gridMin), spacing: Self.gridSpacing)],
-                      spacing: Self.gridSpacing) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: GalleryGrid.browserCellWidth), spacing: gridSpacing)],
+                      spacing: gridSpacing) {
                 ForEach(sorted) { entry in
                     let isSelected = model.selectedPaths.contains(entry.url.path)
                     VStack(spacing: 6) {

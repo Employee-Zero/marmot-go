@@ -53,13 +53,13 @@ prepare() {
     fi
     # Stop on changes to the updater or release automation. A deliberate update to these goes
     # through main as ordinary maintenance, before any upstream synchronization.
-    git diff --quiet "$base" -- .github/workflows Scripts/marmot-upstream.sh Orbit App/Updater.swift ||
+    git diff --quiet "$base" -- .github/workflows Scripts/marmot-upstream.sh Orbit App/Updater.swift App/OmniApp.swift ||
         { echo 'The update changes the release pipeline or updater. Review on main is required.' >&2; return 1; }
     # The compiled images and Metal kernels come from the verified preceding Marmot release.
     # An index/model format change also needs a separate migration and rollback review.
     git diff --quiet "$release^{commit}" -- App/Assets.xcassets App/AppIcon.icon Package.swift Package.resolved \
         Sources/OmniKit/StoreSchema.swift Sources/OmniKit/VectorStore.swift Sources/OmniKit/ModelCatalog.swift \
-        Sources/OmniKit/OmniEngine.swift App/OmniApp.swift ||
+        Sources/OmniKit/OmniEngine.swift ||
         { echo 'Compiled resources, index or model compatibility need review.' >&2; return 1; }
     grep -q 'PRODUCT_BUNDLE_IDENTIFIER: com.github.employee-zero.marmot-go' project.yml
     grep -q 'appendingPathComponent("Marmot Go", isDirectory: true)' App/AppModel.swift

@@ -670,6 +670,9 @@ private struct OmniCommands: Commands {
                     }
                 }.pickerStyle(.inline)
             }
+            Button(BrowserText.label("显示视图选项", "Show View Options")) { GalleryViewOptionsPanel.toggle() }
+                .keyboardShortcut("j", modifiers: .command)
+                .disabled(model.viewMode != .grid || model.ocrMode)
             Picker("View", selection: Binding(get: { model.viewMode }, set: { model.viewMode = $0 })) {
                 Text("as Gallery").keyboardShortcut("1", modifiers: .command).tag(ResultViewMode.grid)
                 Text("as List").keyboardShortcut("2", modifiers: .command).tag(ResultViewMode.list)

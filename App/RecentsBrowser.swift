@@ -101,8 +101,8 @@ struct RecentsBrowser: View {
     private var gridBody: some View {
         ScrollViewReader { proxy in
         ScrollView {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: Self.gridMin), spacing: Self.gridSpacing)],
-                      spacing: Self.gridSpacing) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: GalleryGrid.browserCellWidth), spacing: gridSpacing)],
+                      spacing: gridSpacing) {
                 ForEach(sorted, id: \.path) { item in
                     VStack(spacing: 6) {
                         Thumbnail(path: item.path, side: 96, corner: Design.cornerSmall)
@@ -114,8 +114,6 @@ struct RecentsBrowser: View {
                         }
                         .galleryName(model.selectedPaths.contains(item.path))
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .padding(1)
                     .contentShape(.rect)
                     .help(item.path)
                     .fileDragSource { model.dragPaths(for: item.path) }
@@ -123,6 +121,8 @@ struct RecentsBrowser: View {
                     .onTapGesture(count: 2) { PhotoActions.open(item.path) }
                     .simultaneousGesture(TapGesture().onEnded { clicked(item.path) })
                     .contextMenu { FileMenuItems(path: item.path, kind: item.kind) }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .padding(6)
                     .id(item.path)
                 }
             }
@@ -237,7 +237,8 @@ struct RecentsBrowser: View {
     }
 
     @State private var gridWidth: CGFloat = 0
-    private static let gridMin: CGFloat = 108, gridSpacing: CGFloat = 14
+    @AppStorage(GalleryGrid.spacingKey) private var spacingPreference = GalleryGrid.standardSpacing
+    private var gridSpacing: CGFloat { GalleryGrid.spacing(spacingPreference) }
 
     private var keyNav: KeyNav? {
         let rows = sorted
@@ -246,7 +247,7 @@ struct RecentsBrowser: View {
             count: rows.count,
             active: selected.flatMap { p in rows.firstIndex { $0.path == p } },
             columns: model.viewMode == .grid
-                ? GridColumns.count(width: gridWidth, minimum: Self.gridMin, spacing: Self.gridSpacing) : 1,
+                ? GridColumns.count(width: gridWidth, minimum: GalleryGrid.browserCellWidth, spacing: gridSpacing) : 1,
             name: { (rows[$0].path as NSString).lastPathComponent },
             select: { i, _ in select(rows[i].path) },
             open: { if let p = selected { PhotoActions.open(p) } },
